@@ -9,6 +9,7 @@ Raw downloads are never edited; re-runs skip files already present.
 from __future__ import annotations
 
 import gzip
+import os
 import io
 import json
 import time
@@ -18,7 +19,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-ROOT = Path(__file__).resolve().parent.parent / "data"
+ROOT = Path(os.environ.get("PFLAB_HOME", Path.home() / "pflab-data")).expanduser()
 RAW = ROOT / "raw"
 UA = {"User-Agent": "mini-backtest research script"}
 SPLITS: dict = {}  # scheme code -> [(date, factor)] unit splits found

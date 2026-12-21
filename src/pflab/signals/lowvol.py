@@ -2,12 +2,13 @@
 
 Every function takes a decision session D and only looks at rows <= D.
 """
+
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-from .sim import Prices
+from ..sim.engine import Prices
 
 WINDOW = 252
 
@@ -50,7 +51,7 @@ def _universe(px: Prices, D: pd.Timestamp, n: int, min_cover: float) -> pd.Index
 
 def vols(px: Prices, D: pd.Timestamp, names) -> pd.Series:
     i = px.close.index.get_loc(D)
-    r = px.ret.iloc[i + 1 - WINDOW: i + 1][list(names)]
+    r = px.ret.iloc[i + 1 - WINDOW : i + 1][list(names)]
     return np.log1p(r).std(ddof=1)
 
 
@@ -88,6 +89,7 @@ def make_lowvol_target(px: Prices, decisions, variant: str = "E"):
         D = decisions[k]
         sel, v = lowvol_select(px, D, held)
         return equal_weights(sel) if variant == "E" else inverse_vol_weights(v)
+
     return fn
 
 
@@ -103,4 +105,5 @@ def make_placebo_target(px: Prices, decisions, seed: int, n_hold: int = 30):
         pool = [s for s in u if s not in keep]
         fill = list(rng.choice(pool, size=n_hold - len(keep), replace=False)) if pool else []
         return equal_weights(keep + fill)
+
     return fn

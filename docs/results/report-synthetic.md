@@ -6,10 +6,10 @@ Window: 2019-01-01 → 2026-11-30 (7.9 years). Start capital is invested on the 
 
 Controls used:
 
-- **nifty50**: SYN Nifty 50 (code -, first NAV -)
-- **lowvol30**: SYN LowVol30 (code -, first NAV -)
-- **quality30**: SYN Quality30 (code -, first NAV -)
-- **liquid**: SYN Liquid (code -, first NAV -)
+- **nifty50**: SYN Nifty 50 (code -, first NAV -, unit splits adjusted: none)
+- **lowvol30**: SYN LowVol30 (code -, first NAV -, unit splits adjusted: none)
+- **quality30**: SYN Quality30 (code -, first NAV -, unit splits adjusted: none)
+- **liquid**: SYN Liquid (code -, first NAV -, unit splits adjusted: none)
 
 ## Capital ₹100,000
 

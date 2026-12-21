@@ -7,16 +7,17 @@ The adjustment factor F = last_close / prev scales share counts on ex-dates,
 so splits/bonuses (and any dividend adjustment NSE makes to prev close) are
 carried without a separate corporate-action table.
 """
+
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Callable
 import math
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
 import numpy as np
 import pandas as pd
 
-from .costs_tax import TaxBook, fy_of
-
+from .tax import TaxBook, fy_of
 
 SPLIT_RATIOS = [1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 20, 25, 50]
 
@@ -26,9 +27,9 @@ class Prices:
     close: pd.DataFrame
     prev: pd.DataFrame
     tv: pd.DataFrame | None = None
-    p: pd.DataFrame = field(init=False)      # valuation price (ffill)
-    C: pd.DataFrame = field(init=False)      # cumulative share-count factor
-    ret: pd.DataFrame = field(init=False)    # daily return close/prev - 1 (NaN if not traded)
+    p: pd.DataFrame = field(init=False)  # valuation price (ffill)
+    C: pd.DataFrame = field(init=False)  # cumulative share-count factor
+    ret: pd.DataFrame = field(init=False)  # daily return close/prev - 1 (NaN if not traded)
     stale: pd.DataFrame = field(init=False)  # sessions since last trade
 
     def __post_init__(self):
@@ -52,7 +53,7 @@ class Prices:
         F = F.where(~detected, snapped)
         self.F = F
         self.C = F.cumprod()
-        adj_prev = (self.prev / F.where(detected, 1.0))
+        adj_prev = self.prev / F.where(detected, 1.0)
         self.ret = (self.close / adj_prev - 1).where(self.close.notna())
         self.stale = _since_last(self.close.notna().astype(int))
 
@@ -70,14 +71,14 @@ def _since_last(traded: pd.DataFrame) -> pd.DataFrame:
 @dataclass
 class Result:
     name: str
-    wealth: pd.Series               # pre-liquidation (taxes paid along the way)
-    post_tax_final: float           # after liquidation costs and all tax
+    wealth: pd.Series  # pre-liquidation (taxes paid along the way)
+    post_tax_final: float  # after liquidation costs and all tax
     costs: float
     taxes: float
-    turnover: float                 # sum of traded value / avg wealth / years
+    turnover: float  # sum of traded value / avg wealth / years
     trades: pd.DataFrame
     notes: list[str] = field(default_factory=list)
-    realised: list = field(default_factory=list)   # (sale_date, gain, 'st'|'lt'|'slab')
+    realised: list = field(default_factory=list)  # (sale_date, gain, 'st'|'lt'|'slab')
     dividends: float = 0.0
 
 
@@ -105,7 +106,7 @@ def simulate(
     sessions = sessions[(sessions >= trade_dates[0]) & (sessions <= end)]
     trade_dates = [d for d in trade_dates if d <= end]
     tax = TaxBook(slab_rate=slab_rate)
-    lots: dict[str, list[list]] = {}   # sym -> [[buy_date, base_units, basis]]
+    lots: dict[str, list[list]] = {}  # sym -> [[buy_date, base_units, basis]]
     cash = float(capital)
     costs_total = taxes_total = traded_value = dividends = 0.0
     trades = []
@@ -228,7 +229,7 @@ def simulate(
                     continue
                 cw = cur_w.get(s, 0.0) if s in lots else 0.0
                 if tw - cw > band or s not in lots:
-                    want[s] = (tw * investable - (held_shares(s, d) * px.p.at[d, s] if s in lots else 0.0))
+                    want[s] = tw * investable - (held_shares(s, d) * px.p.at[d, s] if s in lots else 0.0)
             need = sum(v for v in want.values() if v > 0)
             scale = min(1.0, max(cash, 0.0) / (need * 1.002)) if need > 0 else 0.0
             for s, v in want.items():
