@@ -37,12 +37,14 @@ Most backtests ignore what an Indian retail investor actually pays: STT, stamp d
 | Nifty 50 index fund | ₹11.84 L | 11.44% | −38.4% |
 | Nifty200 Quality 30 ETF | ₹10.90 L | 10.28% | −29.1% |
 | 70 / 30 Nifty fund / liquid fund | ₹10.23 L | 9.41% | −27.2% |
-| DIY: 30 lowest-volatility large caps ¹ | ₹12.55 L | 12.25% | −30.6% |
+| DIY: 30 lowest-volatility Nifty 100 stocks ¹ | ₹12.26 L | 11.92% | −27.5% |
 
 ¹ Dividends estimated from the official index; taxed at 30%.
 
 **What it means:**
-- **DIY vs the Low Vol ETF is a statistical tie.** The 90% interval for the yearly gap is −1.65% to +1.56%.
+- **DIY vs the Low Vol ETF is a statistical tie.** DIY ends ₹1,300 ahead (0.1%), well inside noise: the 90% interval for the yearly gap is −1.98% to +1.26%.
+- **The low-volatility rule adds nothing visible over luck here.** It ranks at the 35th percentile of 100 random 30-stock Nifty 100 portfolios. Under the frozen rule, the answer is: **buy the fund**.
+- **The rebuild matches the official index.** Using real point-in-time Nifty 100 membership, it tracks the Nifty100 Low Vol 30 TRI within 2.99%/yr, with a −0.61%/yr gap. Both are inside the frozen targets (≤ 3% and ≤ 1.5%), but the tracking error passes only just.
 - **At ₹1 lakh the ETF clearly wins**, because whole-share rounding and per-sale DP charges hurt small portfolios.
 - **The checks caught three data bugs before they reached the results.** Details are in [the findings](docs/results/mini-backtest-findings.md).
 
@@ -134,7 +136,7 @@ portfolio-lab/
 
 | Part | Rule |
 |:--|:--|
-| Universe | Top 100 NSE company shares by median traded value over 252 sessions (ETFs excluded) |
+| Universe | Point-in-time Nifty 100 membership (U1) at each decision date; fallback U2 = top 100 NSE company shares by median traded value (ETFs excluded) |
 | Selection | 30 lowest 252-session volatility; current holdings kept while ranked ≤ 60 |
 | Rebalance | Decide at quarter-end close, trade at the next session; 1% no-trade band; whole shares |
 | Corporate actions | NSE's adjusted previous close; unadjusted splits detected and listed |
@@ -149,7 +151,9 @@ portfolio-lab/
 <details>
 <summary><b>Known limitations</b></summary>
 
-- The universe is the 100 most-traded stocks, not real Nifty 100 membership (fix in progress), so the rebuild misses the official index by 3.6%/yr against a 3% target.
+- Nifty 100 membership comes from an independent, MIT-licensed reconstruction, not an official NSE file. 0–2 members a quarter (DVR lines, names in a non-EQ series) have no price in our data and are skipped.
+- Tracking error vs the official index is 2.99%/yr, just under the 3% target. The official methodology PDF could not be fetched, so the weighting and rebalance timing are not matched to it.
+- Splits and bonuses are inferred from NSE's previous close (×1.5 can misread a real −33% crash). No free official corporate-actions file was found that can be downloaded without a browser session.
 - Dividends are estimated, not the actual dividends of the stocks held.
 - Mergers (e.g. HDFC → HDFC Bank) are treated as a sale at the last price.
 - The tax rules are simplified, ignoring the §87A rebate and household income. Check them against official sources before acting.
@@ -169,7 +173,8 @@ Data is fetched slowly for personal research and **never committed**. Terms are 
 ## Roadmap
 
 - [x] Version A: data pipeline, cost/tax engine, fund-vs-DIY backtest, data checks
-- [ ] Real Nifty 100 membership + NSE corporate actions (rebuild within 3%/yr of the official index)
+- [x] Real Nifty 100 membership (rebuild within 3%/yr of the official index)
+- [ ] Official corporate actions and actual dividends (replace the split heuristic and dividend estimate)
 - [ ] Portfolio import, health check and tax-aware holding report
 - [ ] Red-flag analyser on company financial filings
 - [ ] Sentiment watch list and testing whether news comes before price moves

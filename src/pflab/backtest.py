@@ -49,6 +49,8 @@ def fetch():
     D.index_tri(TRI_NAME, date(2018, 1, 1), date(2026, 12, 20))
     D.index_price(TRI_NAME, date(2018, 1, 1), date(2026, 12, 20))
     print("TRI ok")
+    D.nifty100_members()
+    print("Nifty 100 membership ok")
     D.fetch_bhav(date(2017, 12, 1), date.today())
     print("bhavcopy done")
 
@@ -99,8 +101,18 @@ def run(mode: str):
     sched = S.quarter_end_decisions(sessions, START, end)
     decisions = [d for d, _ in sched]
     trades = [t for _, t in sched]
-    syms = prefilter(close, tv.reindex_like(close), decisions)
-    px = Prices(close[syms], prev.reindex_like(close)[syms], tv.reindex_like(close)[syms])
+    members = D.nifty100_members() if mode == "real" else None
+    syms = set(prefilter(close, tv.reindex_like(close), decisions))
+    if members:
+        syms |= {s for d in decisions for s in (S.members_asof(members, d) or [])}
+    syms = sorted(syms & set(close.columns))
+
+    def make_px(m):
+        p = Prices(close[syms], prev.reindex_like(close)[syms], tv.reindex_like(close)[syms])
+        p.members = m
+        return p
+
+    px = make_px(members)  # U1 (true Nifty 100) on real data, U2 (liquidity) otherwise
     fpx = fund_prices(navs, sessions)
     first = trades[0]
     for k in navs:
@@ -177,33 +189,28 @@ def run(mode: str):
 
     # replication (no costs, no tax, fractional shares) vs official TRI
     zero = EquityCosts(stt=0, stamp_buy=0, exchange=0, sebi=0, slippage=0, dp_per_scrip_sell_day=0)
-    repl = {
-        v: simulate(
+
+    def rep(p, v, **kw):
+        return simulate(
             f"REPL-{v}",
-            px,
+            p,
             trades,
-            S.make_lowvol_target(px, decisions, v),
+            S.make_lowvol_target(p, decisions, v),
             1e7,
             lambda s: zero,
             whole_shares=False,
             cash_buffer=0.0,
             tax_enabled=False,
+            **kw,
         )
-        for v in ("E", "V")
-    }
-    if dy is not None:
-        repl["E + dividend proxy"] = simulate(
-            "REPL-E+div",
-            px,
-            trades,
-            S.make_lowvol_target(px, decisions, "E"),
-            1e7,
-            lambda s: zero,
-            whole_shares=False,
-            cash_buffer=0.0,
-            tax_enabled=False,
-            div_yield=dy,
-        )
+
+    uni = [("U1 Nifty 100", px), ("U2 liquidity", make_px(None))] if members else [("U2 liquidity", px)]
+    repl = {}
+    for ul, p in uni:
+        for v in ("E", "V"):
+            repl[f"{ul}, {v}"] = rep(p, v)
+            if dy is not None:
+                repl[f"{ul}, {v} + dividend proxy"] = rep(p, v, div_yield=dy)
 
     # stress tests on DIY-E at MAIN_CAP
     delayed = [sessions[min(sessions.get_loc(t) + 1, len(sessions) - 1)] for t in trades]

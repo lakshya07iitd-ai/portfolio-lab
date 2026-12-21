@@ -49,3 +49,23 @@ def test_schedule_trades_after_decision():
     sch = S.quarter_end_decisions(idx, T("2019-01-01"), T("2020-12-31"))
     assert all(t > d for d, t in sch)
     assert sch[0][0].month == 12 and sch[0][0].year == 2018
+
+
+# ------------------------------------------------------------------ U1 membership
+def test_members_asof_uses_own_month_then_latest_past():
+    m = {T("2020-03-31"): ["A", "B"], T("2020-06-30"): ["B", "C"]}
+    assert S.members_asof(m, T("2020-06-29")) == ["B", "C"]  # last session of June
+    assert S.members_asof(m, T("2020-05-29")) == ["A", "B"]  # no May snapshot -> March
+    assert S.members_asof(m, T("2019-12-31")) is None  # before coverage
+
+
+def test_universe_u1_restricts_to_members_and_ignores_future_members():
+    close, prev, tv = market(n=150, seed=3)
+    D = close.index[close.index <= T("2021-03-31")][-1]
+    names = list(close.columns[:40])
+    px = Prices(close, prev, tv)
+    px.members = {T("2021-03-31"): names, T("2021-06-30"): list(close.columns[100:140])}
+    u = S.universe(px, D)
+    assert set(u) <= set(names) and len(u) > 30
+    sel, _ = S.lowvol_select(px, D, held=set())
+    assert set(sel) <= set(names) and len(sel) == 30

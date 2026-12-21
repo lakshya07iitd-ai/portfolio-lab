@@ -54,3 +54,28 @@ At **₹1 lakh** the Low Vol ETF still wins (₹2.58 L). DIY ends at ₹2.40–2
   - Fund taxes are deferred until the final sale, which favours funds; that is real and legal.
   - The Quality 30 ETF NAV series is labelled "IDCW" on mfapi; I saw no payout drops in it.
 - **Tax rates** come from earlier planning rounds and were not re-checked against official text today.
+
+## Update: real Nifty 100 membership (U1)
+
+The run now picks stocks from the actual point-in-time Nifty 100 membership instead of the 100 most-traded stocks. Membership comes from [marketcalls/india-index-pit-universe](https://github.com/marketcalls/india-index-pit-universe) (MIT, commit 10bd1e2).
+
+**Replication (no costs, no tax) vs the official Nifty100 Low Vol 30 TRI:**
+
+| Universe | Variant | Tracking error/yr | Gap/yr |
+|---|---|---|---|
+| U2 (top-100 traded value) | equal weight + dividend estimate | 3.60% | +0.17% |
+| **U1 (Nifty 100)** | **equal weight + dividend estimate** | **2.99%** | **−0.61%** |
+| U1 (Nifty 100) | inverse-vol + dividend estimate | 3.01% | −0.43% |
+
+U1 equal weight meets the frozen target (≤ 3% and ≤ 1.5%), but only just.
+
+**Results at ₹5 L (2019 → Dec 2026, after all costs and tax):**
+
+| Book | Final value |
+|---|---|
+| Low Vol 30 ETF | ₹12,24,309 |
+| DIY-E + dividends (30% tax) | ₹12,25,625 |
+
+- The bootstrap gap is −0.45%/yr [−1.98%, +1.26%], so the two cannot be told apart.
+- Placebo percentile fell from 78 (U2) to **35**: within real Nifty 100, picking the 30 lowest-volatility names did no better than random picks.
+- Verdict under the frozen rule: **fund**.

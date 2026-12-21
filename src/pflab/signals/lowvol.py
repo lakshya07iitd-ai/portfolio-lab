@@ -29,8 +29,23 @@ def quarter_end_decisions(sessions: pd.DatetimeIndex, start: pd.Timestamp, end: 
     return out
 
 
+def members_asof(members: dict, D: pd.Timestamp) -> list[str] | None:
+    """Index membership in force at decision session D.
+
+    Snapshots are month-end; D is the last session of its month, so use the snapshot for
+    D's own month (index changes are announced weeks ahead and take effect at a session
+    start, so nothing after D's close is used). Earlier months fall back to the latest
+    snapshot <= D. None if D is outside coverage."""
+    same = [d for d in members if d.year == D.year and d.month == D.month]
+    if same:
+        return members[same[0]]
+    past = [d for d in members if d <= D]
+    return members[max(past)] if past else None
+
+
 def universe(px: Prices, D: pd.Timestamp, n: int = 100, min_cover: float = 0.95) -> pd.Index:
-    """U2: top-n by median traded value over the last 252 sessions to D (inclusive)."""
+    """U1 if px.members is set (point-in-time Nifty 100), else U2: top-n by median traded
+    value over the last 252 sessions to D (inclusive). Both drop names with thin history."""
     cache = px.__dict__.setdefault("_ucache", {})
     if (D, n) in cache:
         return cache[(D, n)]
@@ -45,6 +60,11 @@ def _universe(px: Prices, D: pd.Timestamp, n: int, min_cover: float) -> pd.Index
     win = slice(i + 1 - WINDOW, i + 1)
     close = px.close.iloc[win]
     ok = (close.notna().mean() >= min_cover) & close.iloc[-1].notna()
+    members = getattr(px, "members", None)
+    if members is not None:
+        m = members_asof(members, D)
+        if m is not None:
+            return pd.Index([s for s in m if s in ok.index and ok[s]])
     tv = px.tv.iloc[win].loc[:, ok]
     return tv.median().sort_values(ascending=False).index[:n]
 

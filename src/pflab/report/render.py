@@ -135,8 +135,8 @@ def report(
             "the mini version is missing dividends, and that biases DIY downward by about this much.",
             "",
             "Target from the frozen plan: tracking error ≤ 3%/yr and |gap| ≤ 1.5%/yr vs TRI. "
-            "This mini version uses the liquidity universe (top 100 by traded value), not true Nifty 100 membership, "
-            "so some gap is expected.",
+            "U1 = point-in-time Nifty 100 membership (marketcalls/india-index-pit-universe, pinned commit); "
+            "U2 = top 100 by traded value (the fallback). DIY books, placebos and stress tests use U1 when it is available.",
             "",
         ]
     else:

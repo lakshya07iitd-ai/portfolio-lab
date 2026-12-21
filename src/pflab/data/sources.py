@@ -207,3 +207,34 @@ def index_price(name: str, start: date, end: date) -> pd.Series:
     )
     s.name = name + " (price)"
     return s[~s.index.duplicated(keep="last")]
+
+
+# --- Point-in-time Nifty 100 membership (U1) ----------------------------------------
+# Source: github.com/marketcalls/india-index-pit-universe (MIT licence), an independent
+# reconstruction from NSE Indices press releases, validated against archived official lists.
+# Pinned to one commit so results are reproducible; the files are cached under RAW/pit/.
+PIT_REPO = "marketcalls/india-index-pit-universe"
+PIT_SHA = "10bd1e25f93327b8b2d5f199ffcdc23bfe4c9b97"  # build of 30 Nov 2026
+PIT_FILES = ("LICENSE", "broad/snapshots/NIFTY100.csv", "broad/changes/NIFTY100.csv")
+
+
+def fetch_pit(sha: str = PIT_SHA) -> Path:
+    d = RAW / "pit" / sha[:12]
+    for f in PIT_FILES:
+        p = d / f
+        if not p.exists():
+            r = requests.get(f"https://raw.githubusercontent.com/{PIT_REPO}/{sha}/{f}", timeout=30)
+            r.raise_for_status()
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(r.content)
+    return d
+
+
+def nifty100_members(sha: str = PIT_SHA) -> dict[pd.Timestamp, list[str]]:
+    """Month-end Nifty 100 membership {month-end date: [tickers as traded then]}."""
+    snap = pd.read_csv(fetch_pit(sha) / "broad/snapshots/NIFTY100.csv", parse_dates=["date"])
+    need = {"date", "symbol", "is_extra"}
+    if not need <= set(snap.columns):
+        raise ValueError(f"PIT snapshot schema changed: missing {need - set(snap.columns)}")
+    snap = snap[~snap["is_extra"].astype(str).str.lower().eq("true")]
+    return {d: sorted(g["symbol"]) for d, g in snap.groupby("date")}
