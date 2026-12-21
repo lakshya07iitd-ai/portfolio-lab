@@ -1,6 +1,6 @@
 # data and personal files never go to GitHub
-data/
-personal/
+/data/
+/personal/
 *.parquet
 *.pkl
 *.csv
