@@ -1,4 +1,5 @@
 """Synthetic NSE-like market for offline tests and dry runs. Not real data."""
+
 from __future__ import annotations
 
 import numpy as np
