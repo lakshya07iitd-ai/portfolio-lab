@@ -25,16 +25,19 @@ portfolio-lab is a personal research tool for an Indian retail investor (a stude
 5. Only legitimate data access. No scraping of prohibited sites, and no cookie or browser-user-agent tricks against NSE's website API (an attempt was blocked; do not work around it).
 6. Commit author: Claude <noreply@anthropic.com>, with the session attribution lines.
 
-## Status (21 Dec 2026)
+## Status (22 Dec 2026)
 
-**Version A: done** (fund vs DIY low-vol backtest, real data 2019 → Dec 2026, Rs 5 L):
-- Low Vol 30 ETF Rs 12.24 L; DIY 30 low-vol Nifty 100 stocks Rs 12.26 L (+dividends, 30% tax); Nifty 50 fund Rs 11.84 L.
-- Statistical tie (bootstrap 90% interval −1.98% to +1.26%/yr). DIY sits at the 35th percentile of 100 random portfolios. At Rs 1 L the ETF clearly wins.
-- **Verdict under the frozen rule: buy the fund.**
-- The rebuild tracks the official Nifty100 Low Vol 30 TRI at 2.99%/yr tracking error and −0.61%/yr gap (targets ≤3% and ≤1.5%; tracking only just passes). This uses point-in-time Nifty 100 membership from marketcalls/india-index-pit-universe (MIT, pinned commit).
+**Version A.1: done** (correctness repairs after an outside code audit; same window 2019 → 18 Dec 2026, Rs 5 L):
+- Low Vol 30 ETF Rs 12.24 L; DIY 30 low-vol Nifty 100 stocks Rs 12.70 L (+dividends, 30% tax); Nifty 50 fund Rs 11.84 L. The earlier DIY figure of Rs 12.26 L is superseded.
+- Statistical tie (bootstrap 90% interval −1.42% to +1.55%/yr). DIY sits at the 48th percentile of 100 random portfolios. At Rs 1 L the ETF clearly wins.
+- **Verdict under the frozen rule: buy the fund.** DIY leads by 0.52%/yr; the rule needs more than 1%, and a placebo rank above 90.
+- Replication gate = the inverse-vol variant (V) from the frozen plan, U1 + dividend proxy: 2.84%/yr tracking error, +0.31%/yr gap (targets ≤3% and ≤1.5%). It failed at 3.01% before the repairs; the "pass" quoted then was the equal-weight variant.
+- Splits, bonuses, mergers and demergers apply only on evidence: `src/pflab/data/actions.csv`, or a new ISIN with a matching fall. Never infer one from the price alone. After a new fetch, review the report's list of falls of 20% or more.
+- Whole-share rounding alone moves DIY by about ±Rs 10,000; ignore differences that small.
 
 **Still open in A:**
-- Official corporate actions and actual dividends. Splits are inferred from NSE's previous close; dividends are estimated as TRI minus the price index. No free official file was found that works without a browser session.
+- Repo visibility: rule 2 says private, but GitHub showed it as public on 22 Dec 2026. The owner decides.
+- Official corporate actions and actual dividends. `actions.csv` rests mostly on search extracts of secondary sources (two rows are marked INFERRED); dividends are estimated as TRI minus the price index. No free official file was found that works without a browser session.
 - The official index methodology PDF on niftyindices.com timed out, so the weighting and rebalance timing are not matched to it.
 
 ## Next (agreed order)

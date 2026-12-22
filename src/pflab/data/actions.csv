@@ -1,1 +1,86 @@
 date,sym,kind,ratio,to,evidence
+2017-12-21,M&M,bonus,2,,NSE circular FAOP36548: 1:1
+2018-03-15,IOC,bonus,2,,trendlyne.com bonus history: 1:1
+2018-03-27,GAIL,bonus,1.333333,,pocketful.in: 1:3 (lists the record date 29 Mar); ex-date from the price
+2018-03-27,OIL,bonus,1.5,,trendlyne.com bonus history: 1:2
+2018-05-31,TCS,bonus,2,,tcs.com issue of bonus shares 2018; screener.in: 1:1
+2018-06-21,JUBLFOOD,bonus,2,,business-standard.com 21 Jun 2018: 1:1
+2018-06-27,NIACL,bonus,2,,trendlyne.com bonus history: 1:1
+2018-07-12,GICRE,bonus,2,,trendlyne.com bonus history: 1:1
+2018-09-04,INFY,bonus,2,,business-standard.com 4 Sep 2018: 1:1
+2018-09-06,ADANIENT,entitlement,,,business-standard.com 6 Sep 2018: Adani Gas demerger
+2018-09-12,GODREJCP,bonus,1.5,,tapetide.com bonus and split list for the year (search extract): 1:2
+2018-10-30,MOTHERSON,bonus,1.5,,stockpricearchive.com; business-standard.com 7 Sep 2018: 1:2
+2019-01-25,ZEEL,genuine,1,,Essel group sell-off: DISHTV (same group) fell 33% the same day in the NSE bhavcopy
+2019-02-04,CONCOR,bonus,1.25,,venturasecurities.com bonus table: 1:4
+2019-03-06,WIPRO,bonus,1.333333,,wipro.com investors/bonus; screener.in: 1:3
+2019-03-19,NTPC,bonus,1.2,,tradingqna.com/t/55823: 1:5
+2019-03-29,IDEA,entitlement,,,rights issue; INFERRED by the reviewer without a source
+2019-06-12,BIOCON,bonus,2,,tapetide.com bonus and split list for the year (search extract): 1:1
+2019-07-02,UPL,bonus,1.5,,screener.in: 1:2
+2019-07-09,GAIL,bonus,2,,screener.in: 1:1
+2019-07-25,VBL,bonus,1.5,,tapetide.com bonus and split list for the year (search extract): 1:2
+2019-12-05,HCLTECH,bonus,2,,business-standard.com 27 Nov 2019: 1:1
+2020-03-06,YESBANK,genuine,1,,RBI moratorium; the new ISIN came with the reconstruction and was not a split
+2020-04-03,IRCON,split,5,,NSE circular CML44008: Rs 10 to Rs 2
+2021-05-20,IRCON,bonus,2,,trendlyne.com bonus history: 1:1
+2021-06-10,VBL,bonus,1.5,,moneycontrol via tradingview: 1:2
+2021-07-29,POWERGRID,bonus,1.333333,,tapetide.com bonus and split list for the year (search extract): 1:3
+2021-10-13,SRF,bonus,5,,tapetide.com bonus and split list for the year (search extract): 4:1
+2021-10-28,IRCTC,split,5,,alphaspread.com; tickertape.in: 1:5
+2021-12-03,IEX,bonus,3,,business-standard.com 3 Dec 2021: 2:1
+2022-01-14,MOTHERSON,entitlement,,,domestic wiring demerger; INFERRED by the reviewer without a source
+2022-03-21,BSE,bonus,3,,tapetide.com bonus and split list for the year (search extract): 2:1
+2022-04-19,JUBLFOOD,split,5,,NSE circular CMPT51915: Rs 10 to Rs 2
+2022-06-06,VBL,bonus,1.5,,moneycontrol via tradingview: 1:2
+2022-06-09,AUBANK,bonus,2,,motilaloswal.com corporate actions: 1:1
+2022-06-30,IOC,bonus,1.5,,dsij.in bonus table: 1:2
+2022-07-08,TORNTPHARM,bonus,2,,goodreturns.in bonus history: 1:1
+2022-07-28,TATASTEEL,split,10,,dividendbonus.com: Rs 10 to Rs 1
+2022-08-17,RECLTD,bonus,1.333333,,dsij.in bonus table: 1:3
+2022-08-30,PEL,entitlement,,,indiainfoline.com: Piramal Pharma demerger
+2022-09-06,GAIL,bonus,1.5,,trendlyne.com bonus history: 1:2
+2022-09-13,BAJAJFINSV,bonus,2,,business-standard.com 13 Sep 2022: 1:1 bonus with a 1:5 split
+2022-09-13,BAJAJFINSV,split,5,,business-standard.com 13 Sep 2022: 1:5 split with a 1:1 bonus
+2022-09-15,BEL,bonus,3,,tapetide.com bonus and split list for the year (search extract): 2:1
+2022-10-03,MOTHERSON,bonus,1.5,,dsij.in bonus table: 1:2
+2022-10-27,NMDC,entitlement,,,NSE circular FAOP54132: NMDC Steel demerger
+2022-11-10,NYKAA,bonus,6,,dsij.in bonus table: 5:1
+2022-11-23,MINDTREE,merger,0.73,LTM,zeebiz.com; business-standard.com 14 Nov 2022: 73 LTI per 100
+2023-05-31,LODHA,bonus,2,,trendlyne.com bonus history: 1:1
+2023-07-13,HDFC,merger,1.68,HDFCBANK,hdfc.bank.in press release: 42 per 25
+2023-07-20,RELIANCE,entitlement,,,businesstoday.in 22 Apr 2026: Jio Financial demerger
+2023-09-12,POWERGRID,bonus,1.333333,,dividendbonus.com: 1:3
+2023-09-21,PFC,bonus,1.25,,pocketful.in: 1:4
+2023-09-22,BERGEPAINT,bonus,1.2,,business-standard.com 22 Sep 2023: 1:5
+2024-01-10,COCHINSHIP,split,2,,new ISIN within 5 sessions in the NSE bhavcopy; nearest ratio
+2024-05-15,CANBK,split,5,,trendlyne.com split history: Rs 10 to Rs 2
+2024-05-24,BDL,split,2,,new ISIN within 5 sessions in the NSE bhavcopy; nearest ratio
+2024-06-21,BPCL,bonus,2,,upstox.com news 96622: 1:1
+2024-06-21,HINDPETRO,bonus,1.5,,upstox.com news 96622: 1:2
+2024-07-02,OIL,bonus,1.5,,tapetide.com bonus and split list for the year (search extract): 1:2
+2024-08-23,CDSL,bonus,2,,upstox.com bonus history: 1:1
+2024-10-07,NBCC,bonus,1.5,,upstox.com news 120554: 1:2
+2024-10-28,RELIANCE,bonus,2,,zerodha.com z-connect 28 Oct 2024: 1:1
+2024-12-03,WIPRO,bonus,2,,business-standard.com 3 Dec 2024: 1:1
+2024-12-27,NMDC,bonus,3,,tapetide.com bonus and split list for the year (search extract): 2:1
+2025-01-06,ITC,entitlement,,,businesstoday.in 6 Jan 2025: ITC Hotels demerger
+2025-01-10,SHRIRAMFIN,split,5,,trendlyne.com split history: Rs 10 to Rs 2
+2025-01-31,IGL,bonus,2,,NSE circular CML66370: 1:1
+2025-04-07,SIEMENS,entitlement,,,business-standard.com 7 Apr 2025: Siemens Energy demerger
+2025-05-23,BSE,bonus,3,,business-standard.com 23 May 2025: 2:1
+2025-07-04,CONCOR,bonus,1.25,,trendlyne.com bonus history: 1:4
+2025-07-16,ASHOKLEY,bonus,2,,tapetide.com bonus and split list for the year (search extract): 1:1
+2025-07-18,MOTHERSON,bonus,1.5,,tapetide.com bonus and split list for the year (search extract): 1:2
+2025-08-08,NESTLEIND,bonus,2,,angelone.in 8 Aug 2025: 1:1
+2025-08-26,HDFCBANK,bonus,2,,ipoguru.in: 1:1
+2025-09-22,ADANIPOWER,split,5,,angelone.in: Rs 10 to Rs 2
+2025-09-23,PIDILITIND,bonus,2,,ipoguru.in: 1:1
+2025-10-14,TMPV,entitlement,,,angelone.in: Tata Motors CV demerger
+2025-11-21,PEL,merger,1,PIRAMALFIN,angelone.in: 1:1; date = first EQ session of the successor
+2025-11-26,HDFCAMC,bonus,2,,rupeezy.in: 1:1
+2025-12-05,HINDUNILVR,entitlement,,,business-standard.com 5 Dec 2025: Kwality Wall's demerger
+2026-04-30,VEDL,entitlement,,,businesstoday.in 1 May 2026: Vedanta demerger
+2026-05-29,LICI,bonus,2,,businesstoday.in 29 May 2026: 1:1
+2026-06-04,TRENT,bonus,1.5,,kotakneo.com: 1:2
+2026-11-30,TECHM,bonus,2,,dividendbonus.com: 1:1

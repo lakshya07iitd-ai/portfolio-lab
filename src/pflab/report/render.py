@@ -209,14 +209,14 @@ def report(
     # notes
     if px is not None and px.split_events:
         L += [
-            f"## Splits and bonuses applied on evidence ({len(px.split_events)} events, candidate names only)",
+            f"## Splits, bonuses and demergers applied on evidence ({len(px.split_events)} events, candidate names only)",
             "",
             ", ".join(f"{s} {d.date()} ×{k:g}" for d, s, k in sorted(px.split_events)),
             "",
         ]
     if px is not None and px.unresolved:
         L += [
-            f"## Split-sized falls without evidence ({len(px.unresolved)}): treated as real losses",
+            f"## Falls of 20% or more without a corporate action on file ({len(px.unresolved)}): treated as real losses",
             "",
             ", ".join(f"{s} {d.date()} 1/{k:.2f}" for d, s, k in sorted(px.unresolved)),
             "",

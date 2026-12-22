@@ -126,9 +126,10 @@ def _bhav_urls(d: date) -> list[str]:
     return [udiff, old] if d >= UDIFF_START else [old, udiff]
 
 
-def fetch_bhav(start: date, end: date, sleep: float = 0.4, log=print) -> None:
+def fetch_bhav(start: date, end: date, sleep: float = 0.4, log=print, extra=()) -> None:
     """Download daily equity bhavcopies from NSE archives (cached, resumable).
-    A date where every route returns 404 is recorded as a non-session (holiday)."""
+    A date where every route returns 404 is recorded as a non-session (holiday).
+    `extra`: weekend sessions (Budget days, Diwali trading), e.g. from an official index history."""
     import zipfile
 
     out = RAW / "bhav"
@@ -138,6 +139,7 @@ def fetch_bhav(start: date, end: date, sleep: float = 0.4, log=print) -> None:
     s = requests.Session()
     s.headers.update({"User-Agent": "Mozilla/5.0 (research script)"})
     days = pd.bdate_range(start, end)
+    days = days.union([d for d in pd.DatetimeIndex(extra) if days[0] <= d <= days[-1]])
     for i, ts in enumerate(days):
         d = ts.date()
         f = out / f"{d}.csv.gz"
@@ -252,7 +254,7 @@ def load_actions(px_unconfirmed: Prices, isin: pd.DataFrame) -> list[Action]:
     split-sized moves where the ISIN changes within ISIN_LAG sessions (a face-value split gets a new
     ISIN, usually on the record date, one or two sessions after the price falls on the ex-date)."""
     df = pd.read_csv(ACTIONS_FILE, parse_dates=["date"], comment="#").fillna({"to": "", "ratio": 1.0})
-    if bad := set(df["kind"]) - {"split", "bonus", "merger", "genuine"}:
+    if bad := set(df["kind"]) - {"split", "bonus", "entitlement", "merger", "genuine"}:
         raise ValueError(f"actions.csv: unknown kind {sorted(bad)}")
     if df["evidence"].isna().any():
         raise ValueError("actions.csv: every row needs evidence")
@@ -260,8 +262,15 @@ def load_actions(px_unconfirmed: Prices, isin: pd.DataFrame) -> list[Action]:
     seen = {(a.date, a.sym) for a in acts}
     before = isin.ffill().shift(1)
     for d, s, r in px_unconfirmed.unresolved:
-        if (d, s) not in seen and _isin_changed(before.at[d, s], isin[s].loc[d:].iloc[: ISIN_LAG + 1]):
-            acts.append(Action(d, s, "split", min(SPLIT_RATIOS, key=lambda k: abs(r / k - 1))))
+        k = min(
+            SPLIT_RATIOS[1:], key=lambda k: abs(r / k - 1)
+        )  # Yes Bank's 2020 fall also came with a new ISIN: the size must fit
+        if (
+            (d, s) not in seen
+            and abs(r / k - 1) < 0.07
+            and _isin_changed(before.at[d, s], isin[s].loc[d:].iloc[: ISIN_LAG + 1])
+        ):
+            acts.append(Action(d, s, "split", k))
     return acts
 
 

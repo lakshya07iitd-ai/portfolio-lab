@@ -2,11 +2,11 @@
 
 Prices are wide DataFrames (index = sessions, columns = instruments):
   close  raw close, NaN when not traded
-  prev   exchange previous close (NSE almost never adjusts it: 4 of 483,660 pairs in 2018)
+  prev   exchange previous close (in practice unadjusted for splits and bonuses, so evidence is needed)
 Share counts change only on evidence:
   - the exchange itself adjusted prev close, on a session that directly follows a traded one; or
   - the event is in `actions` (ISIN change, or a reviewed row of data/actions.csv).
-A split-sized fall with neither is kept as a real loss and listed in `unresolved`.
+A fall of 20% or more with neither is kept as a real loss and listed in `unresolved`.
 """
 
 from __future__ import annotations
@@ -22,12 +22,17 @@ import pandas as pd
 
 from .tax import TaxBook, fy_of
 
+BIG_FALL = 0.80  # a close below this share of the last one needs a reviewed cause (1:3 bonus = 0.75)
 SPLIT_RATIOS = [1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 20, 25, 50]
 
 
 class Action(NamedTuple):
-    """kind: split | bonus | merger | genuine. `ratio` = new shares per old share held
-    (1:1 bonus -> 2). `to` = successor for mergers. `genuine` = reviewed, a real price move."""
+    """`ratio` = new shares per old share held (1:1 bonus -> 2). Kinds:
+    split, bonus  share count changes by `ratio` (a split and a bonus may share a date)
+    entitlement   demerger or rights issue: its value left the price; the day's return is set to zero,
+                  as if the entitlement were sold at once and put back into the parent
+    merger        shares swap into `to` at `ratio`
+    genuine       reviewed: a real price move"""
 
     date: pd.Timestamp
     sym: str
@@ -60,20 +65,22 @@ class Prices:
         F = (last / self.prev).where(traded & no_gap)
         F = F.where((F - 1).abs() > 1e-6, 1.0).fillna(1.0)
         fall = last / F / self.close
-        suspect = pd.DataFrame(False, index=F.index, columns=F.columns)
-        for nice in SPLIT_RATIOS:
-            suspect |= (fall / nice - 1).abs() < 0.04
-        suspect &= traded & (fall >= 1 / 0.70)
+        suspect = traded & (fall >= 1 / BIG_FALL)
         known = {}
         for a in self.actions:
             if a.sym not in F.columns or a.date not in F.index:
                 continue
-            known[(a.date, a.sym)] = a
-            if a.kind in ("split", "bonus"):
-                if not a.ratio > 0:
-                    raise ValueError(f"corporate action without a valid ratio: {a}")
-                F.loc[a.date, a.sym] = a.ratio
-        self.split_events = [(a.date, a.sym, a.ratio) for a in known.values() if a.kind in ("split", "bonus")]
+            if not a.ratio > 0:
+                raise ValueError(f"corporate action without a valid ratio: {a}")
+            ratio = a.ratio if a.kind in ("split", "bonus") else 1.0
+            if a.kind == "entitlement":
+                ratio = float((last * F / self.close).at[a.date, a.sym])
+                if not np.isfinite(ratio):
+                    raise ValueError(f"no price on the date of {a}")
+            known[(a.date, a.sym)] = known.get((a.date, a.sym), 1.0) * ratio
+        for (d, s), ratio in known.items():
+            F.loc[d, s] *= ratio
+        self.split_events = [(d, s, r) for (d, s), r in known.items() if r != 1.0]
         self.unresolved = [
             (d, s, float(fall.at[d, s])) for d, s in suspect.stack()[lambda x: x].index if (d, s) not in known
         ]

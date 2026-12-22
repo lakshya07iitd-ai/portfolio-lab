@@ -84,6 +84,23 @@ def test_merger_swaps_shares_without_tax():
     assert list(r.trades.sym) == ["OLD", "NEW"]
 
 
+def test_split_and_bonus_on_the_same_day_multiply():
+    c = flat("A")
+    c.iloc[10:] = 10.0
+    acts = [Action(IDX[10], "A", "split", 5.0), Action(IDX[10], "A", "bonus", 2.0)]
+    r = book(c, [IDX[0]], {"A": 1.0}, actions=acts, whole_shares=False)
+    assert r.wealth.max() - r.wealth.min() < 1e-6
+
+
+def test_entitlement_is_not_a_loss():
+    c = flat("A")
+    c.iloc[10:] = 65.0  # demerger: 35% of the value now sits in the child
+    acts = [Action(IDX[10], "A", "entitlement")]
+    assert Prices(c, c.shift(1), actions=acts).ret["A"].iloc[10] == pytest.approx(0)
+    r = book(c, [IDX[0]], {"A": 1.0}, actions=acts, whole_shares=False)
+    assert r.wealth.max() - r.wealth.min() < 1e-6
+
+
 # ------------------------------------------------------------------ no market, no trade
 def test_sale_waits_for_a_market():
     c = flat("A", "B")

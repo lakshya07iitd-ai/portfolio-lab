@@ -50,12 +50,12 @@ def fetch():
         }
         print(key, chosen[key])
     FUNDS_FILE.write_text(json.dumps(chosen, indent=1))
-    D.index_tri(TRI_NAME, date(2018, 1, 1), date(2026, 12, 20))
+    tri = D.index_tri(TRI_NAME, date(2018, 1, 1), date(2026, 12, 20))
     D.index_price(TRI_NAME, date(2018, 1, 1), date(2026, 12, 20))
     print("TRI ok")
     D.nifty100_members()
     print("Nifty 100 membership ok")
-    D.fetch_bhav(date(2017, 12, 1), date.today())
+    D.fetch_bhav(date(2017, 12, 1), date.today(), extra=tri.index)
     print("bhavcopy done")
 
 
