@@ -35,7 +35,7 @@ At ₹1 lakh the ETF still wins: ₹2.58 L against ₹2.44 L.
 | STT was deducted from taxable gains; dividends were taxed before 1 Apr 2020; dividends accrued on shares not yet held | Wrong tax and income |
 | Tax was not always funded by a sale | Cash could go negative |
 
-Each has a regression test, except the renames and the weekend sessions, which were checked on the real data.
+Each has a regression test, except the weekend sessions: those were checked by matching the price dates to the official index dates.
 
 ### What is still approximate
 
