@@ -1,4 +1,52 @@
-# Mini backtest — what real data says (run 21 Dec 2026)
+# Mini backtest: what real data says
+
+## Correction, 22 Dec 2026 (Version A.1)
+
+An outside code audit found bugs that had reached the published numbers. **The DIY figures further down this page are superseded.** The verdict did not change: **buy the fund**.
+
+Same window (1 Jan 2019 → 18 Dec 2026), ₹5 lakh, point-in-time Nifty 100, dividends estimated and taxed at 30%:
+
+| | Published 21 Dec | Old code, complete data | Corrected code |
+|---|---|---|---|
+| DIY-E after all tax | ₹12,25,625 | ₹12,04,756 | **₹12,70,375** |
+| Low Vol 30 ETF | ₹12,24,309 | ₹12,24,309 | ₹12,24,306 |
+| Placebo percentile (needs above 90) | 35 | 43 | **48** |
+| Rebuild vs TRI, equal weight: tracking error / gap | 2.99% / −0.61% | 2.82% / −0.43% | 2.72% / +0.51% |
+| Rebuild vs TRI, inverse-vol (**the frozen test**) | 3.01% / −0.43%, a fail | 2.89% / −0.56% | **2.84% / +0.31%, a pass** |
+
+"Complete data" adds ten weekend sessions (Budget days, Muhurat trading and others) that the downloader had skipped. On those days the market's move was wiped out for every stock.
+
+At ₹1 lakh the ETF still wins: ₹2.58 L against ₹2.44 L.
+
+**Why the verdict stays "fund":** DIY's lead is 0.52% a year after tax and the frozen rule needs more than 1%. DIY also ranks at the 48th percentile of 100 random portfolios, so the low-volatility rule did no better than picking at random. The 90% interval for the yearly gap before the final sale is −1.42% to +1.55%.
+
+**The replication claim was wrong.** The frozen plan names the inverse-volatility version. It failed at 3.01%, and the equal-weight version (2.99%) was quoted instead. The 3% limit has not been changed; the frozen version passes after the fixes. The dividend estimate comes from the same index, so also look at the price-only check: 2.77% tracking error, +0.39%/yr gap.
+
+### What was fixed
+
+| Problem | Effect |
+|---|---|
+| Real crashes of about 33%, 50% or 80% were read as splits | Losses vanished |
+| Splits with a big market move the same day, 1:3 and 1:4 bonuses, and demergers were missed | Counted as losses of 20% to 90% (Tata Steel, IRCTC, Canara Bank…) |
+| Falls across a trading gap were read as share adjustments | Losses vanished |
+| Shares were sold at old prices on days with no trading | Impossible sales |
+| Renamed companies were treated as delisted (Tata Motors, LTI…) | Forced sales and tax |
+| Mergers were treated as sales (HDFC → HDFC Bank) | Tax that is not due |
+| STT was deducted from taxable gains; dividends were taxed before 1 Apr 2020; dividends accrued on shares not yet held | Wrong tax and income |
+| Tax was not always funded by a sale | Cash could go negative |
+
+Each has a regression test, except the weekend sessions: those were checked by matching the price dates to the official index dates.
+
+### What is still approximate
+
+- `src/pflab/data/actions.csv` rests mostly on search extracts of secondary sources. Two rows (Vodafone Idea 2019, Motherson 2022) have no source and are marked INFERRED.
+- Demergers: the day's fall is treated as value put straight back into the parent.
+- Whole-share rounding alone moves the DIY result by about ±₹10,000 (25 runs with capital 3% either side). That is why 2× costs came out slightly *higher* (₹12,74,393) than 1×; the averages are in the expected order (₹12.73 L and ₹12.84 L).
+- Dividends are estimated. Tax rates still need checking against official text.
+
+---
+
+# Original report, 21 Dec 2026 (DIY numbers superseded)
 
 **Window:** 1 Jan 2019 → 18 Dec 2026, 8.0 years. Lump sum invested on day 1.
 

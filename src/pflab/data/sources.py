@@ -20,6 +20,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+from ..sim.engine import SPLIT_RATIOS, Action, Prices
+
 ROOT = Path(os.environ.get("PFLAB_HOME", Path.home() / "pflab-data")).expanduser()
 RAW = ROOT / "raw"
 UA = {"User-Agent": "mini-backtest research script"}
@@ -106,7 +108,7 @@ def parse_bhav(text: str) -> pd.DataFrame:
     df["series"] = df["series"].astype(str).str.strip()
     df["isin"] = df["isin"].astype(str).str.strip()
     # EQ series also contains ETFs (INF... ISINs); keep company shares only (INE...)
-    df = df[(df["series"] == "EQ") & df["isin"].str.startswith("INE")].drop(columns=["series", "isin"])
+    df = df[(df["series"] == "EQ") & df["isin"].str.startswith("INE")].drop(columns="series")
     df["sym"] = df["sym"].astype(str).str.strip()
     for c in ("close", "prev", "tv"):
         df[c] = pd.to_numeric(df[c], errors="coerce")
@@ -124,9 +126,10 @@ def _bhav_urls(d: date) -> list[str]:
     return [udiff, old] if d >= UDIFF_START else [old, udiff]
 
 
-def fetch_bhav(start: date, end: date, sleep: float = 0.4, log=print) -> None:
+def fetch_bhav(start: date, end: date, sleep: float = 0.4, log=print, extra=()) -> None:
     """Download daily equity bhavcopies from NSE archives (cached, resumable).
-    A date where every route returns 404 is recorded as a non-session (holiday)."""
+    A date where every route returns 404 is recorded as a non-session (holiday).
+    `extra`: weekend sessions (Budget days, Diwali trading), e.g. from an official index history."""
     import zipfile
 
     out = RAW / "bhav"
@@ -136,6 +139,7 @@ def fetch_bhav(start: date, end: date, sleep: float = 0.4, log=print) -> None:
     s = requests.Session()
     s.headers.update({"User-Agent": "Mozilla/5.0 (research script)"})
     days = pd.bdate_range(start, end)
+    days = days.union([d for d in pd.DatetimeIndex(extra) if days[0] <= d <= days[-1]])
     for i, ts in enumerate(days):
         d = ts.date()
         f = out / f"{d}.csv.gz"
@@ -171,9 +175,53 @@ def fetch_bhav(start: date, end: date, sleep: float = 0.4, log=print) -> None:
             log(f"{d} ({i + 1}/{len(days)})")
 
 
+RENAME_GAP = pd.Timedelta(days=30)  # same symbol, new ISIN: same company only if trading was continuous
+
+
+def link_entities(long: pd.DataFrame) -> pd.DataFrame:
+    """One row per (sym, isin) spell with the `entity` it belongs to.
+
+    Same ISIN under a new symbol is a rename. A new ISIN under the same symbol is the same company
+    (face-value split) only when one spell follows the other within RENAME_GAP; otherwise the
+    symbol was reused. The entity is named after its latest symbol."""
+    sp = long.groupby(["sym", "isin"])["date"].agg(first="min", last="max").reset_index()
+    sp = sp.sort_values(["first", "sym", "isin"], ignore_index=True)
+    parent = list(range(len(sp)))
+
+    def root(i):
+        while parent[i] != i:
+            i = parent[i]
+        return i
+
+    for _, g in sp.groupby("isin"):
+        for i in g.index[1:]:
+            parent[root(i)] = root(g.index[0])
+    for _, g in sp.groupby("sym"):
+        for i, j in zip(g.index[:-1], g.index[1:], strict=True):
+            if sp["first"][j] - sp["last"][i] <= RENAME_GAP:
+                parent[root(j)] = root(i)
+    sp["root"] = [root(i) for i in range(len(sp))]
+    label, used = {}, set()
+    newest = sp.sort_values("last", ascending=False, kind="stable").drop_duplicates("root")
+    for r, sym, last in zip(newest["root"], newest["sym"], newest["last"], strict=True):
+        label[r] = sym if sym not in used else f"{sym}~{last:%Y%m%d}"  # reused symbol: older company
+        used.add(sym)
+    sp["entity"] = sp["root"].map(label)
+    return sp.drop(columns="root")
+
+
+def entity_at(spells: pd.DataFrame, sym: str, d: pd.Timestamp) -> str:
+    """Entity that traded as `sym` at date d (nearest spell); `sym` itself if never seen."""
+    m = spells[spells["sym"] == sym]
+    if m.empty:
+        return sym
+    gap = (m["first"] - d).clip(lower=pd.Timedelta(0)) + (d - m["last"]).clip(lower=pd.Timedelta(0))
+    return m.loc[gap.idxmin(), "entity"]
+
+
 def build_panel() -> dict[str, pd.DataFrame]:
-    """Wide close / prev / tv frames from cached bhavcopies."""
-    cache = ROOT / "panel_v2.pkl"
+    """Wide close / prev / tv / isin frames by entity, plus `spells` (symbol and ISIN history)."""
+    cache = ROOT / "panel_v3.pkl"
     files = sorted((RAW / "bhav").glob("*.csv.gz"))
     if cache.exists() and cache.stat().st_mtime > max(f.stat().st_mtime for f in files):
         return pd.read_pickle(cache)
@@ -183,9 +231,47 @@ def build_panel() -> dict[str, pd.DataFrame]:
         df["date"] = pd.Timestamp(f.name[:10])
         parts.append(df)
     long = pd.concat(parts, ignore_index=True).drop_duplicates(["date", "sym"], keep="last")
-    panel = {c: long.pivot(index="date", columns="sym", values=c).sort_index() for c in ("close", "prev", "tv")}
+    spells = link_entities(long)
+    long = long.merge(spells[["sym", "isin", "entity"]], on=["sym", "isin"])
+    long = long.sort_values("tv").drop_duplicates(["date", "entity"], keep="last")
+    cols = ("close", "prev", "tv", "isin")
+    panel = {c: long.pivot(index="date", columns="entity", values=c).sort_index() for c in cols}
+    panel["spells"] = spells
     pd.to_pickle(panel, cache)
     return panel
+
+
+ISIN_LAG = 5
+ACTIONS_FILE = Path(__file__).with_name("actions.csv")
+
+
+def _isin_changed(old, following: pd.Series) -> bool:
+    return isinstance(old, str) and bool((following.dropna() != old).any())
+
+
+def load_actions(px_unconfirmed: Prices, isin: pd.DataFrame) -> list[Action]:
+    """Corporate actions with evidence beyond the price move: reviewed rows of actions.csv, plus
+    split-sized moves where the ISIN changes within ISIN_LAG sessions (a face-value split gets a new
+    ISIN, usually on the record date, one or two sessions after the price falls on the ex-date)."""
+    df = pd.read_csv(ACTIONS_FILE, parse_dates=["date"], comment="#").fillna({"to": "", "ratio": 1.0})
+    if bad := set(df["kind"]) - {"split", "bonus", "entitlement", "merger", "genuine"}:
+        raise ValueError(f"actions.csv: unknown kind {sorted(bad)}")
+    if df["evidence"].isna().any():
+        raise ValueError("actions.csv: every row needs evidence")
+    acts = [Action(r.date, r.sym, r.kind, float(r.ratio), r.to) for r in df.itertuples()]
+    seen = {(a.date, a.sym) for a in acts}
+    before = isin.ffill().shift(1)
+    for d, s, r in px_unconfirmed.unresolved:
+        k = min(
+            SPLIT_RATIOS[1:], key=lambda k: abs(r / k - 1)
+        )  # Yes Bank's 2020 fall also came with a new ISIN: the size must fit
+        if (
+            (d, s) not in seen
+            and abs(r / k - 1) < 0.07
+            and _isin_changed(before.at[d, s], isin[s].loc[d:].iloc[: ISIN_LAG + 1])
+        ):
+            acts.append(Action(d, s, "split", k))
+    return acts
 
 
 def index_price(name: str, start: date, end: date) -> pd.Series:
@@ -230,11 +316,15 @@ def fetch_pit(sha: str = PIT_SHA) -> Path:
     return d
 
 
-def nifty100_members(sha: str = PIT_SHA) -> dict[pd.Timestamp, list[str]]:
-    """Month-end Nifty 100 membership {month-end date: [tickers as traded then]}."""
+def nifty100_members(spells: pd.DataFrame | None = None, sha: str = PIT_SHA) -> dict[pd.Timestamp, list[str]]:
+    """Month-end Nifty 100 membership {month-end date: [names]}: tickers as traded then, or
+    price-panel entities when `spells` (from build_panel) is given."""
     snap = pd.read_csv(fetch_pit(sha) / "broad/snapshots/NIFTY100.csv", parse_dates=["date"])
     need = {"date", "symbol", "is_extra"}
     if not need <= set(snap.columns):
         raise ValueError(f"PIT snapshot schema changed: missing {need - set(snap.columns)}")
     snap = snap[~snap["is_extra"].astype(str).str.lower().eq("true")]
-    return {d: sorted(g["symbol"]) for d, g in snap.groupby("date")}
+    if spells is None:
+        return {d: sorted(g["symbol"]) for d, g in snap.groupby("date")}
+    snap = snap[snap["date"] >= spells["first"].min()]
+    return {d: sorted({entity_at(spells, s, d) for s in g["symbol"]}) for d, g in snap.groupby("date")}

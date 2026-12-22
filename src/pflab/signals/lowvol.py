@@ -34,10 +34,10 @@ def members_asof(members: dict, D: pd.Timestamp) -> list[str] | None:
 
     Snapshots are month-end; D is the last session of its month, so use the snapshot for
     D's own month (index changes are announced weeks ahead and take effect at a session
-    start, so nothing after D's close is used). Earlier months fall back to the latest
-    snapshot <= D. None if D is outside coverage."""
+    start, so nothing after D's close is used). A mid-month D cannot see that month's snapshot
+    and, like a month without one, falls back to the latest snapshot <= D. None if D is outside coverage."""
     same = [d for d in members if d.year == D.year and d.month == D.month]
-    if same:
+    if same and (same[0] <= D or np.busday_count(D.date(), same[0].date()) <= 2):
         return members[same[0]]
     past = [d for d in members if d <= D]
     return members[max(past)] if past else None
@@ -47,26 +47,40 @@ def universe(px: Prices, D: pd.Timestamp, n: int = 100, min_cover: float = 0.95)
     """U1 if px.members is set (point-in-time Nifty 100), else U2: top-n by median traded
     value over the last 252 sessions to D (inclusive). Both drop names with thin history."""
     cache = px.__dict__.setdefault("_ucache", {})
-    if (D, n) in cache:
-        return cache[(D, n)]
-    cache[(D, n)] = out = _universe(px, D, n, min_cover)
+    key = (D, n, min_cover)
+    if key in cache:
+        return cache[key]
+    cache[key] = out = _universe(px, D, n, min_cover)
     return out
 
 
-def _universe(px: Prices, D: pd.Timestamp, n: int, min_cover: float) -> pd.Index:
-    i = px.close.index.get_loc(D)
+def liquid_names(tv: pd.DataFrame, ok: pd.Series, win: slice, n: int) -> pd.Index:
+    """Top-n eligible names by median traded value (ties broken by name, not column order)."""
+    med = tv.iloc[win].loc[:, ok].median().sort_index()
+    return med.sort_values(ascending=False, kind="stable").index[:n]
+
+
+def eligible(close: pd.DataFrame, D: pd.Timestamp, min_cover: float = 0.95) -> tuple[pd.Series, slice] | None:
+    """Names with enough history in the window ending at D, and that window. None if D is too early."""
+    i = close.index.get_loc(D)
     if i + 1 < WINDOW:
-        return pd.Index([])
+        return None
     win = slice(i + 1 - WINDOW, i + 1)
-    close = px.close.iloc[win]
-    ok = (close.notna().mean() >= min_cover) & close.iloc[-1].notna()
+    c = close.iloc[win]
+    return (c.notna().mean() >= min_cover) & c.iloc[-1].notna(), win
+
+
+def _universe(px: Prices, D: pd.Timestamp, n: int, min_cover: float) -> pd.Index:
+    found = eligible(px.close, D, min_cover)
+    if found is None:
+        return pd.Index([])
+    ok, win = found
     members = getattr(px, "members", None)
     if members is not None:
         m = members_asof(members, D)
         if m is not None:
             return pd.Index([s for s in m if s in ok.index and ok[s]])
-    tv = px.tv.iloc[win].loc[:, ok]
-    return tv.median().sort_values(ascending=False).index[:n]
+    return liquid_names(px.tv, ok, win, n)
 
 
 def vols(px: Prices, D: pd.Timestamp, names) -> pd.Series:

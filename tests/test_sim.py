@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 
 from pflab.data.synthetic import market
 from pflab.sim.costs import EquityCosts
-from pflab.sim.engine import Prices, simulate
+from pflab.sim.engine import Action, Prices, simulate
 
 T = pd.Timestamp
 
@@ -84,13 +84,14 @@ def test_cash_reconciles(seed, cap):
     assert res.post_tax_final == pytest.approx(cap + flow - res.taxes, rel=1e-9, abs=1e-4)
 
 
-def test_unadjusted_split_detected_and_conserves_wealth():
+def test_confirmed_unadjusted_split_conserves_wealth():
     idx = pd.bdate_range("2020-01-01", periods=30)
     close = pd.DataFrame({"A": 1000.0}, index=idx)
     close.iloc[10:] = 100.0  # 1:10 split
     prev = close.shift(1)  # NOT adjusted: prev on split day = 1000
-    px = Prices(close, prev)
-    assert px.split_events == [(idx[10], "A", 10.0)]
+    assert Prices(close, prev).unresolved == [(idx[10], "A", 10.0)]  # price alone is not evidence
+    px = Prices(close, prev, actions=[Action(idx[10], "A", "split", 10.0)])
+    assert px.unresolved == [] and px.split_events == [(idx[10], "A", 10.0)]
     assert abs(px.ret.iloc[10, 0]) < 1e-9
     res = simulate(
         "t",
@@ -103,14 +104,6 @@ def test_unadjusted_split_detected_and_conserves_wealth():
         cash_buffer=0.0,
     )
     assert res.wealth.max() - res.wealth.min() < 1e-6
-
-
-def test_real_crash_not_treated_as_split():
-    idx = pd.bdate_range("2020-01-01", periods=30)
-    close = pd.DataFrame({"A": 100.0}, index=idx)
-    close.iloc[10:] = 63.0  # -37%: not near any standard ratio, above 0.70 cutoff anyway
-    px = Prices(close, close.shift(1))
-    assert px.split_events == []
 
 
 def test_dividend_proxy_accrues_and_is_taxed():
@@ -149,5 +142,5 @@ def test_dividend_proxy_accrues_and_is_taxed():
         tax_enabled=False,
     )
     invested = 100_000 / 1.002  # engine keeps a 0.2% buffer when buying
-    assert r0.post_tax_final == pytest.approx(100_000 + invested * 0.001 * 21)
-    assert r3.post_tax_final - 100_000 == pytest.approx(0.7 * invested * 0.001 * 21)
+    assert r0.post_tax_final == pytest.approx(100_000 + invested * 0.001 * 20)  # not entitled on the purchase day
+    assert r3.post_tax_final - 100_000 == pytest.approx(0.7 * invested * 0.001 * 20)  # not entitled on the purchase day

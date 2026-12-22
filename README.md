@@ -37,16 +37,16 @@ Most backtests ignore what an Indian retail investor actually pays: STT, stamp d
 | Nifty 50 index fund | ₹11.84 L | 11.44% | −38.4% |
 | Nifty200 Quality 30 ETF | ₹10.90 L | 10.28% | −29.1% |
 | 70 / 30 Nifty fund / liquid fund | ₹10.23 L | 9.41% | −27.2% |
-| DIY: 30 lowest-volatility Nifty 100 stocks ¹ | ₹12.26 L | 11.92% | −27.5% |
+| DIY: 30 lowest-volatility Nifty 100 stocks ¹ | ₹12.70 L | 12.43% | −29.2% |
 
-¹ Dividends estimated from the official index; taxed at 30%.
+¹ Dividends estimated from the official index; taxed at 30% (tax-free before 1 Apr 2020). Corrected on 22 Dec 2026, previously ₹12.26 L; see [the findings](docs/results/mini-backtest-findings.md).
 
 **What it means:**
-- **DIY vs the Low Vol ETF is a statistical tie.** DIY ends ₹1,300 ahead (0.1%), well inside noise: the 90% interval for the yearly gap is −1.98% to +1.26%.
-- **The low-volatility rule adds nothing visible over luck here.** It ranks at the 35th percentile of 100 random 30-stock Nifty 100 portfolios. Under the frozen rule, the answer is: **buy the fund**.
-- **The rebuild matches the official index.** Using real point-in-time Nifty 100 membership, it tracks the Nifty100 Low Vol 30 TRI within 2.99%/yr, with a −0.61%/yr gap. Both are inside the frozen targets (≤ 3% and ≤ 1.5%), but the tracking error passes only just.
+- **DIY vs the Low Vol ETF is a statistical tie.** DIY ends about ₹46,000 ahead (0.52% a year after tax), but the 90% interval for the yearly gap before the final sale is −1.42% to +1.55%. The frozen rule asks for more than 1% a year.
+- **The low-volatility rule adds nothing visible over luck here.** It ranks at the 48th percentile of 100 random 30-stock Nifty 100 portfolios. Under the frozen rule, the answer is: **buy the fund**.
+- **The rebuild matches the official index.** Using real point-in-time Nifty 100 membership, the inverse-volatility version named in the frozen plan tracks the Nifty100 Low Vol 30 TRI within 2.84%/yr, with a +0.31%/yr gap (targets ≤ 3% and ≤ 1.5%). Before the corrections this version failed at 3.01%, and the README wrongly quoted the equal-weight version instead.
 - **At ₹1 lakh the ETF clearly wins**, because whole-share rounding and per-sale DP charges hurt small portfolios.
-- **The checks caught three data bugs before they reached the results.** Details are in [the findings](docs/results/mini-backtest-findings.md).
+- **An outside code audit found bugs that had reached the published results.** They are fixed and tested; the before-and-after numbers are in [the findings](docs/results/mini-backtest-findings.md).
 
 ## Features
 
@@ -120,7 +120,7 @@ portfolio-lab/
 │   ├── signals/          # universe, low-volatility selection, placebos
 │   ├── sim/              # simulation engine, costs, tax
 │   └── report/           # metrics, bootstrap, markdown + chart
-├── tests/                # tax, simulation, signals, data parsing (19 tests)
+├── tests/                # tax, simulation, execution, signals, data parsing
 ├── docs/
 │   ├── design/           # frozen pipeline, repo plan, roadmap, audit, change log
 │   ├── results/          # findings and sample reports
@@ -139,9 +139,10 @@ portfolio-lab/
 | Universe | Point-in-time Nifty 100 membership (U1) at each decision date; fallback U2 = top 100 NSE company shares by median traded value (ETFs excluded) |
 | Selection | 30 lowest 252-session volatility; current holdings kept while ranked ≤ 60 |
 | Rebalance | Decide at quarter-end close, trade at the next session; 1% no-trade band; whole shares |
-| Corporate actions | NSE's adjusted previous close; unadjusted splits detected and listed |
+| Corporate actions | Applied only on evidence: a row in `actions.csv`, or a new ISIN with a matching price fall. Any other fall counts as a real loss; falls of 20% or more are listed |
+| Trading | A share is sold only on a day it really traded; otherwise the sale waits |
 | Dividends | Estimated from the official index (TRI − price index) |
-| DIY costs | STT 0.1% each side, stamp 0.015% on buys, exchange and SEBI fees, 18% GST, ₹15.34 DP charge per sale, 0.05% slippage |
+| DIY costs | STT 0.1% each side, stamp 0.015% on buys, exchange and SEBI fees, 18% GST, ₹15.34 DP charge per share name per selling day, 0.05% slippage |
 | Tax | FIFO lots; STCG 15%→20% and LTCG 10%→12.5% from 23 Jul 2024; exemption ₹1 L→₹1.25 L; 4% cess; loss set-off and carry-forward |
 | Funds | Bought at NAV (+0.1% spread for ETFs); taxed once, at the final sale |
 | Checks | 100 placebo portfolios, block-bootstrap 90% intervals, +1-day delay, 2× costs, tracking error vs official TRI |
@@ -152,10 +153,11 @@ portfolio-lab/
 <summary><b>Known limitations</b></summary>
 
 - Nifty 100 membership comes from an independent, MIT-licensed reconstruction, not an official NSE file. 0–2 members a quarter (DVR lines, names in a non-EQ series) have no price in our data and are skipped.
-- Tracking error vs the official index is 2.99%/yr, just under the 3% target. The official methodology PDF could not be fetched, so the weighting and rebalance timing are not matched to it.
-- Splits and bonuses are inferred from NSE's previous close (×1.5 can misread a real −33% crash). No free official corporate-actions file was found that can be downloaded without a browser session.
-- Dividends are estimated, not the actual dividends of the stocks held.
-- Mergers (e.g. HDFC → HDFC Bank) are treated as a sale at the last price.
+- Tracking error vs the official index is 2.84%/yr, not far under the 3% target. The official methodology PDF could not be fetched, so the weighting and rebalance timing are not matched to it.
+- Most rows in `actions.csv` rest on search extracts of secondary sources (news and data sites), not exchange notices. Two rows have no source and are marked INFERRED. No free official file was found that can be downloaded without a browser session.
+- Demergers are approximated: the price fall on that day is treated as value put straight back into the parent. The day's real market move is lost, and tax on the child shares is ignored.
+- Dividends are estimated from the same index the rebuild is checked against, so the check with dividends is partly circular. Without dividends the rebuild is 2.77%/yr from the price index, gap +0.39%/yr.
+- One start date and whole shares: changing the starting capital by up to 3% moves the DIY result by about ±₹10,000 per ₹5 L, so small differences (such as 1× vs 2× costs) mean nothing.
 - The tax rules are simplified, ignoring the §87A rebate and household income. Check them against official sources before acting.
 
 </details>
@@ -174,7 +176,7 @@ Data is fetched slowly for personal research and **never committed**. Terms are 
 
 - [x] Version A: data pipeline, cost/tax engine, fund-vs-DIY backtest, data checks
 - [x] Real Nifty 100 membership (rebuild within 3%/yr of the official index)
-- [ ] Official corporate actions and actual dividends (replace the split heuristic and dividend estimate)
+- [ ] Official corporate actions and actual dividends (replace the secondary sources and the dividend estimate)
 - [ ] Portfolio import, health check and tax-aware holding report
 - [ ] Red-flag analyser on company financial filings
 - [ ] Sentiment watch list and testing whether news comes before price moves
