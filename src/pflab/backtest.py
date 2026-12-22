@@ -3,11 +3,12 @@ stress tests, replication) on real or synthetic data, then render the report."""
 
 from __future__ import annotations
 
+import hashlib
 import json
-from dataclasses import replace
-from datetime import date
+import subprocess
+from datetime import date, datetime
+from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from .data import sources as D
@@ -15,12 +16,14 @@ from .report.render import report
 from .signals import lowvol as S
 from .sim.costs import EquityCosts, FundCosts
 from .sim.engine import Prices, simulate
+from .sim.tax import dividend_tax
 
 START = pd.Timestamp("2019-01-01")
+END = pd.Timestamp("2026-12-18")  # pinned so reruns are comparable; official index files end here
 CAPITALS = [100_000, 500_000]
 MAIN_CAP = 500_000
 N_PLACEBO = 100
-DIV_TAX_MAIN = 0.30  # dividends taxed at slab; 30% is the conservative case (a low-income student may pay 0%)
+DIV_TAX_MAIN = 0.30  # slab rate on dividends from Apr 2020; conservative (a low-income student may pay 0%)
 OUT = D.ROOT / "results"
 FUNDS_FILE = D.ROOT / "funds.json"  # written by `pflab fetch`
 
@@ -31,6 +34,7 @@ FUND_CODES = {  # api.mfapi.in scheme codes (checked 21 Dec 2026)
     "quality30": 145648,  # SBI Nifty 200 Quality 30 ETF (from Dec 2018)
     "liquid": 143269,  # Parag Parikh Liquid Fund - Direct Plan - Growth
 }
+ETFS = ("lowvol30", "quality30")  # bought on exchange in whole units; the rest are fund units
 TRI_NAME = "NIFTY100 LOW VOLATILITY 30"
 
 
@@ -61,7 +65,7 @@ def load_real():
     navs = {k: D.mf_nav(v["code"]) for k, v in funds.items()}
     tri = D.index_tri(TRI_NAME, date(2018, 1, 1), date(2026, 12, 20))
     price_idx = D.index_price(TRI_NAME, date(2018, 1, 1), date(2026, 12, 20))
-    return panel["close"], panel["prev"], panel["tv"], navs, (tri, price_idx), funds
+    return panel["close"], panel["prev"], panel["tv"], navs, (tri, price_idx), funds, panel
 
 
 def load_synthetic():
@@ -74,41 +78,74 @@ def load_synthetic():
         "quality30": nav(start="2017-12-01", mu=0.11, vol=0.14, seed=13, name="SYN Quality30"),
         "liquid": nav(start="2017-12-01", mu=0.055, vol=0.003, seed=14, name="SYN Liquid"),
     }
-    return close, prev, tv, navs, None, {k: {"name": v.name} for k, v in navs.items()}
+    return close, prev, tv, navs, None, {k: {"name": v.name} for k, v in navs.items()}, None
 
 
-def prefilter(close, tv, decisions, keep=200):
-    """Keep only symbols that are ever top-`keep` by median traded value at a decision date."""
+def prefilter(close, tv, decisions, keep=100):
+    """Symbols that are ever in the liquidity universe. Eligibility is applied before ranking, exactly
+    as `universe` does, so dropping the rest cannot change any date's universe."""
     syms = set()
     for d in decisions:
-        i = close.index.get_loc(d)
-        w = tv.iloc[max(0, i - 251) : i + 1]
-        syms |= set(w.median().sort_values(ascending=False).index[:keep])
+        found = S.eligible(close, d)
+        if found is not None:
+            syms |= set(S.liquid_names(tv, *found, keep))
     return sorted(syms)
 
 
-def fund_prices(navs: dict, sessions: pd.DatetimeIndex) -> Prices:
-    df = pd.DataFrame({k: v.reindex(sessions.union(v.index)).ffill(limit=5).reindex(sessions) for k, v in navs.items()})
-    return Prices(df, df.shift(1))
+def fund_prices(navs: dict, sessions: pd.DatetimeIndex, max_gap: int = 5) -> Prices:
+    """NAVs on NSE sessions. A session without a NAV stays NaN: the last NAV values the book but no
+    order fills on it."""
+    df = pd.DataFrame({k: v.reindex(sessions) for k, v in navs.items()})
+    px = Prices(df, df.ffill().shift(1))
+    gap = px.stale.where(px.p.notna(), 0).max()
+    if (gap > max_gap).any():
+        raise ValueError(f"fund NAV missing for more than {max_gap} sessions: {gap[gap > max_gap].to_dict()}")
+    return px
+
+
+def dividend_rate(tri: pd.Series, price: pd.Series, sessions: pd.DatetimeIndex) -> pd.Series:
+    """Index dividend return per session: growth of TRI / price index. Taken from the ratio so that a
+    missing index date moves its dividend to the next session instead of losing it."""
+    ratio = (tri / price).dropna().reindex(sessions.union(tri.index)).ffill().reindex(sessions)
+    return ratio.pct_change(fill_method=None).fillna(0.0)
+
+
+def log_trial(mode: str, variants: list[str]) -> int:
+    """Append this run to trials.csv; returns the number of runs so far."""
+    here = Path(__file__).parent
+    git = subprocess.run(["git", "describe", "--always", "--dirty"], cwd=here, capture_output=True, text=True)
+    code = hashlib.sha256(b"".join(f.read_bytes() for f in sorted(here.rglob("*")) if f.suffix in (".py", ".csv")))
+    f = D.ROOT / "trials.csv"
+    if not f.exists():
+        f.write_text("time,mode,git,code_sha256,variants\n")
+    with f.open("a") as fh:
+        now = datetime.now().isoformat(timespec="seconds")
+        fh.write(f"{now},{mode},{git.stdout.strip()},{code.hexdigest()[:12]},{'|'.join(variants)}\n")
+    return len(f.read_text().splitlines()) - 1
 
 
 def run(mode: str):
     OUT.mkdir(parents=True, exist_ok=True)
-    close, prev, tv, navs, tri, fundinfo = load_real() if mode == "real" else load_synthetic()
-    close = close[close.index >= pd.Timestamp("2017-12-01")]
+    close, prev, tv, navs, tri, fundinfo, panel = load_real() if mode == "real" else load_synthetic()
+    close = close[(close.index >= pd.Timestamp("2017-12-01")) & (close.index <= END)]
     sessions = close.index
     end = sessions[-1]
     sched = S.quarter_end_decisions(sessions, START, end)
     decisions = [d for d, _ in sched]
     trades = [t for _, t in sched]
-    members = D.nifty100_members() if mode == "real" else None
+    members = D.nifty100_members(panel["spells"]) if mode == "real" else None
     syms = set(prefilter(close, tv.reindex_like(close), decisions))
     if members:
         syms |= {s for d in decisions for s in (S.members_asof(members, d) or [])}
     syms = sorted(syms & set(close.columns))
+    actions = []
+    if panel is not None:
+        raw_px = Prices(close[syms], prev.reindex_like(close)[syms])
+        actions = D.load_actions(raw_px, panel["isin"].reindex_like(close)[syms])
+        syms = sorted(set(syms) | {a.to for a in actions if a.kind == "merger" and a.sym in syms})
 
     def make_px(m):
-        p = Prices(close[syms], prev.reindex_like(close)[syms], tv.reindex_like(close)[syms])
+        p = Prices(close[syms], prev.reindex_like(close)[syms], tv.reindex_like(close)[syms], actions)
         p.members = m
         return p
 
@@ -123,8 +160,8 @@ def run(mode: str):
     dy = None
     if tri is not None:
         tri_s, price_s = tri
-        dy = (tri_s.pct_change() - price_s.pct_change()).reindex(sessions).fillna(0.0).clip(lower=0.0)
-    divkw = dict(div_yield=dy, div_tax=DIV_TAX_MAIN) if dy is not None else {}
+        dy = dividend_rate(tri_s, price_s, sessions)
+    divkw = dict(div_yield=dy, div_tax=dividend_tax(sessions, DIV_TAX_MAIN)) if dy is not None else {}
     main_diy = f"DIY-E +div ({DIV_TAX_MAIN:.0%} tax)" if dy is not None else "DIY-E"
     fund_cost = {
         "nifty50": FundCosts(),
@@ -142,15 +179,12 @@ def run(mode: str):
             lambda i, h: pd.Series({k: 1.0}),
             cap,
             lambda s: fund_cost[s],
-            whole_shares=False,
+            whole_shares=k in ETFS,
             cash_buffer=0.0,
         )
 
-    yearly = [
-        t
-        for t in sessions[sessions >= first]
-        if t == first or (t.month == 1 and t == sessions[(sessions.year == t.year) & (sessions.month == 1)][0])
-    ]
+    both = sessions[(sessions >= first) & fpx.close[["nifty50", "liquid"]].notna().all(axis=1)]
+    yearly = [t for i, t in enumerate(both) if i == 0 or t.year != both[i - 1].year]
 
     def mix7030(cap):
         return simulate(
@@ -184,7 +218,7 @@ def run(mode: str):
                     cap,
                     lambda s: eq,
                     div_yield=dy,
-                    div_tax=t,
+                    div_tax=dividend_tax(sessions, t),
                 )
 
     # replication (no costs, no tax, fractional shares) vs official TRI
@@ -224,13 +258,7 @@ def run(mode: str):
             trades,
             S.make_lowvol_target(px, decisions, "E"),
             MAIN_CAP,
-            lambda s: replace(
-                eq,
-                stt=2 * eq.stt,
-                stamp_buy=2 * eq.stamp_buy,
-                slippage=2 * eq.slippage,
-                dp_per_scrip_sell_day=2 * eq.dp_per_scrip_sell_day,
-            ),
+            lambda s: eq.times(2),
             **divkw,
         ),
     }
@@ -240,10 +268,9 @@ def run(mode: str):
         r = simulate(
             f"P{seed}", px, trades, S.make_placebo_target(px, decisions, seed), MAIN_CAP, lambda s: eq, **divkw
         )
-        placebo.append(r.post_tax_final)
+        placebo.append(r)
         if seed % 20 == 0:
             print(f"placebo {seed}/{N_PLACEBO}")
-    placebo = np.array(placebo)
 
     report(
         mode,
@@ -255,8 +282,9 @@ def run(mode: str):
         fundinfo,
         first,
         end,
-        px.split_events,
+        px,
         main_diy,
+        trials=log_trial(mode, [k for k, c in results if c == MAIN_CAP]),
         out=OUT,
         capitals=CAPITALS,
         main_cap=MAIN_CAP,

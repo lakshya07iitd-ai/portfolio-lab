@@ -5,6 +5,7 @@
 *.pkl
 *.csv
 !tests/fixtures/*.csv
+!src/pflab/data/actions.csv
 results/*real*
 funds.json
 # python

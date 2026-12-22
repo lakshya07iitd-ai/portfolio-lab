@@ -24,14 +24,20 @@ def post_tax_cagr(final: float, capital: float, yrs: float) -> float:
     return (final / capital) ** (1 / yrs) - 1
 
 
-def tracking(w: pd.Series, bench: pd.Series) -> dict:
+def tracking(w: pd.Series, bench: pd.Series, max_missing: float = 0.01) -> dict:
+    """Daily tracking of w vs bench. Sessions absent from the benchmark are reported in `missing`;
+    more than `max_missing` of them (or a benchmark that stops early) is an error."""
     j = w.index.intersection(bench.index)
+    missing = w.index.difference(bench.index)
+    if len(missing) > max_missing * len(w):
+        raise ValueError(f"benchmark lacks {len(missing)} of {len(w)} sessions, first {missing[0].date()}")
     a, b = np.log(w[j]).diff().dropna(), np.log(bench[j]).diff().dropna()
     d = (a - b).dropna()
     return {
         "te": float(d.std() * np.sqrt(252)),
         "td": cagr(w[j]) - cagr(bench[j]),
         "corr": float(a.corr(b)),
+        "missing": list(missing),
         "worst_days": d.abs().sort_values(ascending=False).head(10),
     }
 

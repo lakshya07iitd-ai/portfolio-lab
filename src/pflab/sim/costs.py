@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -22,11 +22,23 @@ class EquityCosts:
         fees = (self.exchange + self.sebi + self.brokerage) * value
         return value * (self.stt + self.stamp_buy + self.slippage) + fees * (1 + self.gst)
 
-    def sell(self, value: float) -> float:
+    def sell(self, value: float, dp: bool = True) -> float:
+        """dp=False for a second sale of the same security on the same day."""
         if value <= 0:
             return 0.0
         fees = (self.exchange + self.sebi + self.brokerage) * value
-        return value * (self.stt + self.slippage) + fees * (1 + self.gst) + self.dp_per_scrip_sell_day
+        return value * (self.stt + self.slippage) + fees * (1 + self.gst) + dp * self.dp_per_scrip_sell_day
+
+    def stt_on_buy(self, value: float) -> float:
+        return value * self.stt
+
+    def stt_on_sell(self, value: float) -> float:
+        return value * self.stt
+
+    def times(self, k: float) -> EquityCosts:
+        """Every charge and slippage scaled by k (GST scales with its base)."""
+        names = ("stt", "stamp_buy", "exchange", "sebi", "brokerage", "dp_per_scrip_sell_day", "slippage")
+        return replace(self, **{n: k * getattr(self, n) for n in names})
 
 
 @dataclass(frozen=True)
@@ -38,5 +50,11 @@ class FundCosts:
     def buy(self, value: float) -> float:
         return value * (self.stamp_buy + self.spread)
 
-    def sell(self, value: float) -> float:
+    def sell(self, value: float, dp: bool = True) -> float:
         return value * (self.stt_sell + self.spread)
+
+    def stt_on_buy(self, value: float) -> float:
+        return 0.0
+
+    def stt_on_sell(self, value: float) -> float:
+        return value * self.stt_sell

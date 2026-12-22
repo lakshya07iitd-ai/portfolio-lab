@@ -11,12 +11,19 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 RATE_CHANGE = pd.Timestamp("2024-07-23")  # Finance (No.2) Act 2024
+DIVIDEND_TAXED_FROM = pd.Timestamp("2020-04-01")  # Finance Act 2020 abolished DDT
 CESS = 0.04
 
 
 def equity_rates(sale_date: pd.Timestamp) -> tuple[float, float]:
     """(STCG rate, LTCG rate) for listed equity / equity funds by sale date."""
     return (0.20, 0.125) if sale_date >= RATE_CHANGE else (0.15, 0.10)
+
+
+def dividend_tax(dates: pd.DatetimeIndex, slab_rate: float) -> pd.Series:
+    """Investor's tax on share dividends by date. Before 1 Apr 2020 the company paid dividend
+    distribution tax and the holder paid nothing; since then it is slab income plus cess."""
+    return pd.Series(slab_rate * (1 + CESS), index=dates).where(dates >= DIVIDEND_TAXED_FROM, 0.0)
 
 
 def ltcg_exemption(fy: int) -> float:
@@ -57,49 +64,39 @@ class TaxBook:
         self.items.append((sell, gain, cat))
 
     def tax_for_fy(self, fy: int) -> float:
-        its = [(d, g, c) for d, g, c in self.items if fy_of(d) == fy]
-        st_items = [(d, g) for d, g, c in its if c == "st"]
-        lt_items = [(d, g) for d, g, c in its if c == "lt"]
-        slab = sum(g for d, g, c in its if c == "slab")
+        """Losses and the exemption are used against the highest-rate gains first (the law lets
+        the taxpayer choose the order when a year contains two rates, as FY2024-25 does)."""
+        gains: dict[str, dict[float, float]] = {"st": {}, "lt": {}}  # category -> rate -> gains
+        loss = {"st": 0.0, "lt": 0.0}
+        slab = 0.0
+        for d, g, c in self.items:
+            if fy_of(d) != fy:
+                continue
+            if c == "slab":
+                slab += g
+            elif g < 0:
+                loss[c] -= g
+            else:
+                r = equity_rates(d)[0 if c == "st" else 1]
+                gains[c][r] = gains[c].get(r, 0.0) + g
 
-        def wavg_rate(items, idx):
-            pos = [(d, g) for d, g in items if g > 0]
-            tot = sum(g for _, g in pos)
-            if tot <= 0:
-                return equity_rates(pd.Timestamp(f"{fy + 1}-03-31"))[idx]
-            return sum(equity_rates(d)[idx] * g for d, g in pos) / tot
+        def use(amount: float, cat: str) -> float:
+            """Set `amount` against gains of `cat`; returns what is left over."""
+            for r in sorted(gains[cat], reverse=True):
+                x = min(amount, gains[cat][r])
+                gains[cat][r] -= x
+                amount -= x
+            return amount
 
-        r_st, r_lt = wavg_rate(st_items, 0), wavg_rate(lt_items, 1)
-        st = sum(g for _, g in st_items)
-        lt = sum(g for _, g in lt_items)
+        # current-year losses first, then carried-forward ones; ST offsets both, LT only LT
+        st_left = use(loss["st"], "st")
+        lt_left = use(loss["lt"], "lt")
+        st_left = use(st_left, "lt")
+        self.cf_st = use(use(self.cf_st, "st"), "lt") + st_left
+        self.cf_lt = use(self.cf_lt, "lt") + lt_left
 
-        # current-year set-off
-        if st < 0:
-            use = min(-st, max(lt, 0.0))
-            lt -= use
-            st += use
-        # carried-forward losses
-        if self.cf_st > 0:
-            use = min(self.cf_st, max(st, 0.0))
-            st -= use
-            self.cf_st -= use
-            use = min(self.cf_st, max(lt, 0.0))
-            lt -= use
-            self.cf_st -= use
-        if self.cf_lt > 0:
-            use = min(self.cf_lt, max(lt, 0.0))
-            lt -= use
-            self.cf_lt -= use
-        # leftover losses carry forward
-        if st < 0:
-            self.cf_st += -st
-            st = 0.0
-        if lt < 0:
-            self.cf_lt += -lt
-            lt = 0.0
-
-        taxable_lt = max(0.0, lt - ltcg_exemption(fy))
-        tax = (st * r_st + taxable_lt * r_lt) * (1 + CESS)
+        use(ltcg_exemption(fy), "lt")
+        tax = sum(r * g for cat in gains.values() for r, g in cat.items()) * (1 + CESS)
         tax += max(0.0, slab) * self.slab_rate * (1 + CESS)
         self.paid[fy] = tax
         return tax
