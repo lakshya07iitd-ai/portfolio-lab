@@ -1,23 +1,23 @@
-# Architecture Freeze — portfolio-lab v2.0
+# Architecture Freeze: portfolio-lab v2.0
 
-**Frozen:** 21 Dec 2026.
+Frozen: 21 Dec 2026.
 
-**Frozen documents:**
+Frozen documents:
 - Final-Pipeline-v2.0.md
 - Repo-Plan-v2.0.md
 - Build-Roadmap.md
 
-This was the last unrestricted AI architecture review. From now on, reviews must be grounded in **working code, actual datasets, measured performance or observed failures**.
+This was the last unrestricted AI architecture review. From now on, reviews must be grounded in working code, actual datasets, measured performance or observed failures.
 
 ## What is frozen
 
-- **Scope:** Version A (RQ1–RQ2). Version B (RQ3–RQ4) is already designed and starts only after A3 passes.
-- **Shape:** 4 packages (data, signals, sim, report) + 4 modules (config, cli, universe, portfolio). Version B adds analyser/ and sentiment/.
-- **Abstractions (2):** `asof(table, t)` as the only reader; strategy as `targets(t, cfg)`.
-- **Data rules:** raw is immutable by download date; `available_at` on every row; derived data is never cached; conservative lags where timestamps are missing (prices +3h, quarterly +60d, annual +90d).
-- **Providers:** A = AMFI, niftyindices, NSE archives, RBI/FBIL, plus manual files. B adds XBRL/filings, announcements, GDELT, one broker, and the positioning reports.
-- **Runtime dependencies:** A = pandas, numpy, pyarrow, duckdb, pyyaml, typer, matplotlib, requests.
-- **Parameters:**
+- Scope: Version A (RQ1–RQ2). Version B (RQ3–RQ4) is already designed and starts only after A3 passes.
+- Shape: 4 packages (data, signals, sim, report) + 4 modules (config, cli, universe, portfolio). Version B adds analyser/ and sentiment/.
+- Abstractions (2): `asof(table, t)` as the only reader; strategy as `targets(t, cfg)`.
+- Data rules: raw is immutable by download date; `available_at` on every row; derived data is never cached; conservative lags where timestamps are missing (prices +3h, quarterly +60d, annual +90d).
+- Providers: A = AMFI, niftyindices, NSE archives, RBI/FBIL, plus manual files. B adds XBRL/filings, announcements, GDELT, one broker, and the positioning reports.
+- Runtime dependencies: A = pandas, numpy, pyarrow, duckdb, pyyaml, typer, matplotlib, requests.
+- Parameters:
   - 30 names; 252-session volatility; top-60 retention
   - V (inverse-vol, 6% cap) and E (equal) weighting
   - quarterly rebalance; 1% band
@@ -28,7 +28,7 @@ This was the last unrestricted AI architecture review. From now on, reviews must
 
 Every change answers all ten in `DECISIONS.md` before any code is written:
 
-1. Which **observed** failure, measurement or dataset motivates it?
+1. Which observed failure, measurement or dataset motivates it?
 2. Which RQ or decision does it serve?
 3. What breaks without it? Name the test or report line.
 4. What is the smallest version?
@@ -43,16 +43,16 @@ Every change answers all ten in `DECISIONS.md` before any code is written:
 
 | Area | Rule |
 |---|---|
-| **Dependencies** | Add one only to replace ≥50 lines of our code or a hard-to-get-right algorithm (e.g. CPCV, FinBERT). Never for convenience. Prefer permissive licences; a GPL dependency needs a note. |
-| **Abstractions** | No new class hierarchy, protocol or registry until **three** concrete uses exist in the code. |
-| **Providers** | At most one provider per data type. A second is allowed only as a *cross-check* with a written reconciliation result. Terms go into `SOURCES.md` before the first fetch. No scraping of sites whose terms prohibit it. |
-| **Packages** | A new sub-package needs an RQ. A Version B package can't be created before A3 passes. |
-| **ML / LLMs** | Allowed only as a baseline compared against a simpler one (keywords, rules) on a time-split test. Never in the decision path. No model download in CI. |
-| **Strategies** | A new variant needs its parameters committed and tagged before its first run, and it is counted in `trials.csv`. Reports show the variant count. More than 8 variants requires DSR/PBO (via skfolio) before any claim. |
-| **Universe** | No expansion beyond Nifty 100 (and Nifty 200 for Quality) until RQ1 passes and a change request shows why. Small-caps are out of scope. |
-| **Retiring experiments** | An experiment with no report update in 8 weeks is moved to `notebooks/archive/` with a two-line note. Its code leaves `src/` if nothing imports it. |
-| **Real money** | Changes only through a dated `decision-log.md` entry citing a specific report. No automated orders, ever. |
-| **Ending reviews** | An AI review is requested only at a milestone boundary (A3, A5, B2, B4). It must be given the code, the report and `trials.csv`. Its suggestions enter as change requests through the 10 questions. **Suggestions that cite no observed failure or measurement are logged and not acted on.** |
+| Dependencies | Add one only to replace ≥50 lines of our code or a hard-to-get-right algorithm (e.g. CPCV, FinBERT). Never for convenience. Prefer permissive licences; a GPL dependency needs a note. |
+| Abstractions | No new class hierarchy, protocol or registry until three concrete uses exist in the code. |
+| Providers | At most one provider per data type. A second is allowed only as a *cross-check* with a written reconciliation result. Terms go into `SOURCES.md` before the first fetch. No scraping of sites whose terms prohibit it. |
+| Packages | A new sub-package needs an RQ. A Version B package can't be created before A3 passes. |
+| ML / LLMs | Allowed only as a baseline compared against a simpler one (keywords, rules) on a time-split test. Never in the decision path. No model download in CI. |
+| Strategies | A new variant needs its parameters committed and tagged before its first run, and it is counted in `trials.csv`. Reports show the variant count. More than 8 variants requires DSR/PBO (via skfolio) before any claim. |
+| Universe | No expansion beyond Nifty 100 (and Nifty 200 for Quality) until RQ1 passes and a change request shows why. Small-caps are out of scope. |
+| Retiring experiments | An experiment with no report update in 8 weeks is moved to `notebooks/archive/` with a two-line note. Its code leaves `src/` if nothing imports it. |
+| Real money | Changes only through a dated `decision-log.md` entry citing a specific report. No automated orders, ever. |
+| Ending reviews | An AI review is requested only at a milestone boundary (A3, A5, B2, B4). It must be given the code, the report and `trials.csv`. Its suggestions enter as change requests through the 10 questions. Suggestions that cite no observed failure or measurement are logged and not acted on. |
 
 ## When to unfreeze
 

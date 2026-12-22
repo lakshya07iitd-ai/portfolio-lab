@@ -20,16 +20,16 @@ Fund-vs-DIY backtests · data checked against official indices · red flags · s
 
 ---
 
-## Overview
+## What it does
 
-Most backtests ignore what an Indian retail investor actually pays: STT, stamp duty, DP charges, GST, and STCG/LTCG with first-in-first-out lots and a yearly exemption. Many also quietly use information that wasn't public yet. **portfolio-lab** avoids both. Every result is after costs and taxes, every decision only sees data that existed at the time, and every strategy is compared with simply buying an index fund.
+Most backtests ignore what an Indian retail investor actually pays: STT, stamp duty, DP charges, GST, and STCG/LTCG with first-in-first-out lots and a yearly exemption. Many also quietly use information that wasn't public yet. portfolio-lab avoids both. Every result is after costs and taxes, every decision only sees data that existed at the time, and every strategy is compared with simply buying an index fund.
 
 > [!NOTE]
 > This is a personal research tool, not investment advice. It shows evidence; it does not recommend buying or selling anything.
 
 ## Key results (1 Jan 2019 → 18 Dec 2026)
 
-**₹5 lakh invested once, after all costs, selling everything and paying all tax:**
+₹5 lakh invested once, after all costs, with everything sold and all tax paid at the end:
 
 | Portfolio | Ends at | After-tax CAGR | Worst fall |
 |:--|--:|--:|--:|
@@ -41,12 +41,11 @@ Most backtests ignore what an Indian retail investor actually pays: STT, stamp d
 
 ¹ Dividends estimated from the official index; taxed at 30%.
 
-**What it means:**
-- **DIY vs the Low Vol ETF is a statistical tie.** DIY ends ₹1,300 ahead (0.1%), well inside noise: the 90% interval for the yearly gap is −1.98% to +1.26%.
-- **The low-volatility rule adds nothing visible over luck here.** It ranks at the 35th percentile of 100 random 30-stock Nifty 100 portfolios. Under the frozen rule, the answer is: **buy the fund**.
-- **The rebuild matches the official index.** Using real point-in-time Nifty 100 membership, it tracks the Nifty100 Low Vol 30 TRI within 2.99%/yr, with a −0.61%/yr gap. Both are inside the frozen targets (≤ 3% and ≤ 1.5%), but the tracking error passes only just.
-- **At ₹1 lakh the ETF clearly wins**, because whole-share rounding and per-sale DP charges hurt small portfolios.
-- **The checks caught three data bugs before they reached the results.** Details are in [the findings](docs/results/mini-backtest-findings.md).
+- DIY vs the Low Vol ETF is a statistical tie. DIY ends ₹1,300 ahead (0.1%), well inside noise: the 90% interval for the yearly gap is −1.98% to +1.26%.
+- The low-volatility rule adds nothing visible over luck here. It ranks at the 35th percentile of 100 random 30-stock Nifty 100 portfolios. Under the frozen rule, the answer is to buy the fund.
+- The rebuild matches the official index. Using real point-in-time Nifty 100 membership, it tracks the Nifty100 Low Vol 30 TRI within 2.99%/yr, with a −0.61%/yr gap. Both are inside the frozen targets (≤ 3% and ≤ 1.5%), but the tracking error passes only just.
+- At ₹1 lakh the ETF clearly wins, because whole-share rounding and per-sale DP charges hurt small portfolios.
+- The checks caught three data bugs before they reached the results. Details are in [the findings](docs/results/mini-backtest-findings.md).
 
 ## Features
 
@@ -79,7 +78,7 @@ flowchart LR
 
 ## Quick start
 
-Requires **Python 3.12+** and [**uv**](https://docs.astral.sh/uv/).
+Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/lakshya07iitd-ai/portfolio-lab.git
@@ -107,7 +106,7 @@ uv run pflab fetch
 uv run pflab backtest --real
 ```
 
-`fetch` downloads about 2,200 daily price files at a polite rate (about 40 minutes, resumable). Data and reports go to `$PFLAB_HOME`, which defaults to `~/pflab-data`, **outside the repository**.
+`fetch` downloads about 2,200 daily price files at a polite rate (about 40 minutes, resumable). Data and reports go to `$PFLAB_HOME`, which defaults to `~/pflab-data`, outside the repository.
 
 ## Project structure
 
@@ -168,7 +167,7 @@ portfolio-lab/
 | NSE archives | Daily equity bhavcopy (old format and UDiFF) |
 | niftyindices.com | Official index and Total Return Index history |
 
-Data is fetched slowly for personal research and **never committed**. Terms are tracked in [SOURCES.md](SOURCES.md). X/Twitter, Reddit and Telegram are not used.
+Data is fetched slowly for personal research and never committed. Terms are tracked in [SOURCES.md](SOURCES.md). X/Twitter, Reddit and Telegram are not used.
 
 ## Roadmap
 

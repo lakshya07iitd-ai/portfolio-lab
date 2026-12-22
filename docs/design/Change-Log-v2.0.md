@@ -2,15 +2,15 @@
 
 This log covers every material decision in Final-Pipeline v1.0, Repo-Plan v1.0 and Repo-Plan v1.1 (C1–C30), and what v2.0 does with it.
 
-**Effort figures are estimates** of build hours saved (−) or added (+) relative to v1.1 as designed. They are not measurements.
+Effort figures are estimates of build hours saved (−) or added (+) relative to v1.1 as designed. They are not measurements.
 
-**Evidence codes:**
-- **A** = Independent-Audit.md section
-- **OSS** = pattern seen in a reviewed repo (Audit §2.2)
-- **Lit** = literature (Audit §3.1)
-- **Calc** = computed in this project
+Evidence codes:
+- A = Independent-Audit.md section
+- OSS = pattern seen in a reviewed repo (Audit §2.2)
+- Lit = literature (Audit §3.1)
+- Calc = computed in this project
 
-## Part 1 · v1.1 change items (C1–C30)
+## Part 1: v1.1 change items (C1–C30)
 
 | ID | Original location | Original decision | New decision | Action | Evidence | Reason | Effort |
 |---|---|---|---|---|---|---|---|
@@ -45,7 +45,7 @@ This log covers every material decision in Final-Pipeline v1.0, Repo-Plan v1.0 a
 | X29 | C29, §4.15 | Sealed quarterly evaluation record | `comparison.md` with fixed metric list + trial count | Simplify | — | — | −3h |
 | X30 | C30, title | Version/date hygiene | Version + freeze date in each doc header | Keep | — | — | 0 |
 
-## Part 2 · v1.0 pipeline and plan decisions (not covered by C-items)
+## Part 2: v1.0 pipeline and plan decisions (not covered by C-items)
 
 | ID | Original location | Original decision | New decision | Action | Evidence | Reason | Effort |
 |---|---|---|---|---|---|---|---|
@@ -82,9 +82,9 @@ This log covers every material decision in Final-Pipeline v1.0, Repo-Plan v1.0 a
 
 ## Totals
 
-**Effort [Estimate].** Removed −851h, added +24h, net about **−827h** compared with v1.1 as designed. This is the sum of the Effort column. Overlapping items make it approximate. It is consistent with the audit's v1.1 estimate of 900–1,600h compared with 40–70h for Version A, because the rows here count only explicitly listed items.
+Effort [Estimate]. Removed −851h, added +24h, net about −827h compared with v1.1 as designed. This is the sum of the Effort column. Overlapping items make it approximate. It is consistent with the audit's v1.1 estimate of 900–1,600h compared with 40–70h for Version A, because the rows here count only explicitly listed items.
 
-**Action counts (measured from the 60 rows):**
+Action counts (measured from the 60 rows):
 
 | Action | Rows |
 |---|---|

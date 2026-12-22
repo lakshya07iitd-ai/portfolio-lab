@@ -1,21 +1,21 @@
-# Repo Plan v2.0 — `portfolio-lab`
+# Repo Plan v2.0: `portfolio-lab`
 
-Status: **FROZEN 21 Dec 2026**, with Final-Pipeline-v2.0.md. This file stands alone.
+Status: FROZEN 21 Dec 2026, with Final-Pipeline-v2.0.md. This file stands alone.
 
-**Shape:** a research-first modular monolith. That means one small Python package, notebooks for exploration and one CLI. Version B adds two packages and changes nothing else.
+Shape: a research-first modular monolith. That means one small Python package, notebooks for exploration and one CLI. Version B adds two packages and changes nothing else.
 
 ---
 
-## 1 · Principles
+## 1. Principles
 
-1. **One reader.** All data access goes through `pflab.data.asof` / `pflab.data.load`. No module or notebook reads Parquet directly.
-2. **Raw is immutable.** Tables are rebuilt from raw; derived values are recomputed per run.
-3. **Strategy code is a pure function** of `(t, data views, config)` and returns targets. The simulator owns costs, taxes and lots.
-4. **Fail loudly.** Exceptions name the source, ISIN and date.
-5. **Data outside Git.** `PFLAB_HOME` (default `~/pflab-data`) holds raw files, tables, reports and personal inputs.
-6. **Promotion rule.** Notebook code moves into the package, with a test, once it is used twice or feeds a report.
+1. One reader. All data access goes through `pflab.data.asof` / `pflab.data.load`. No module or notebook reads Parquet directly.
+2. Raw is immutable. Tables are rebuilt from raw; derived values are recomputed per run.
+3. Strategy code is a pure function of `(t, data views, config)` and returns targets. The simulator owns costs, taxes and lots.
+4. Fail loudly. Exceptions name the source, ISIN and date.
+5. Data outside Git. `PFLAB_HOME` (default `~/pflab-data`) holds raw files, tables, reports and personal inputs.
+6. Promotion rule. Notebook code moves into the package, with a test, once it is used twice or feeds a report.
 
-## 2 · Directory tree
+## 2. Directory tree
 
 ### 2.1 Version A
 
@@ -121,7 +121,7 @@ tests/test_xbrl_scale.py, test_restatement.py, test_flags_golden.py, test_events
 └── personal/                        # real holdings, tax inputs (Version B+ only)
 ```
 
-## 3 · Counts (measured from this plan)
+## 3. Counts (measured from this plan)
 
 | Item | Version A | Version B |
 |---|---|---|
@@ -134,7 +134,7 @@ tests/test_xbrl_scale.py, test_restatement.py, test_flags_golden.py, test_events
 | YAML configs | 4 | 5 |
 | Test files | 9 | 13 |
 
-## 4 · Key contracts
+## 4. Key contracts
 
 ```python
 # data/asof.py
@@ -148,9 +148,9 @@ def targets(t: pd.Timestamp, cfg: Study) -> pd.Series:  # index: ISIN, values: w
 def simulate(target_fn, cfg: Study, costs: Costs, tax: Tax, flows: pd.Series) -> Ledger
 ```
 
-**Table columns.** Every table has its natural key, `available_at` (tz-aware IST) and `source_file`. Prices add `session`, OHLC, `close`, `traded_value` and `series`. Actions add `ex_date`, `type`, `ratio`, `cash`, `basis_split_pct` and `evidence`.
+Table columns. Every table has its natural key, `available_at` (tz-aware IST) and `source_file`. Prices add `session`, OHLC, `close`, `traded_value` and `series`. Actions add `ex_date`, `type`, `ratio`, `cash`, `basis_split_pct` and `evidence`.
 
-## 5 · Tooling
+## 5. Tooling
 
 | Need | Choice |
 |---|---|
@@ -164,16 +164,16 @@ def simulate(target_fn, cfg: Study, costs: Costs, tax: Tax, flows: pd.Series) ->
 | Lint | ruff; mypy optional |
 | CI | GitHub Actions, fixtures only |
 | Version B extras | transformers + torch CPU (FinBERT), alphalens-reloaded, optional Ollama |
-| Real-holdings tracking | **Portfolio Performance** (existing desktop app), not built here |
+| Real-holdings tracking | Portfolio Performance (existing desktop app), not built here |
 
-## 6 · Secrets and privacy
+## 6. Secrets and privacy
 
-- **No secrets in Version A.** Broker API keys (Version B) go in the OS keychain or `~/.config/pflab/secrets.toml` with mode 600. They are never kept in the repo or in env files inside it.
+- No secrets in Version A. Broker API keys (Version B) go in the OS keychain or `~/.config/pflab/secrets.toml` with mode 600. They are never kept in the repo or in env files inside it.
 - `.gitignore` covers `*.parquet`, `*.csv` outside `tests/fixtures/`, and `notebooks/*-checkpoint*`.
 - nbstripout runs as a pre-commit hook.
 - The repo is private. No licensed data enters CI.
 
-## 7 · Pre-registration (replaces timestamp authorities)
+## 7. Pre-registration (replaces timestamp authorities)
 
 Before the first real-data run of each RQ:
 1. Commit `config/study.yaml` (and `flags.yaml` for RQ3).
@@ -182,14 +182,14 @@ Before the first real-data run of each RQ:
 
 Every later run appends to `trials.csv`. Changing a frozen parameter after seeing results is allowed, but it counts as a new trial and the report shows it.
 
-## 8 · Milestones
+## 8. Milestones
 
 Defined in Build-Roadmap.md: A0–A5, then B1–B4. Each milestone's definition of done is a named test or report.
 
-## 9 · Decisions recorded at freeze (DECISIONS.md, entries 0001–0005)
+## 9. Decisions recorded at freeze (DECISIONS.md, entries 0001–0005)
 
-1. **0001 Storage.** Parquet tables rebuilt from immutable raw; no cache of derived data; no catalog.
-2. **0002 PIT.** `available_at` + `asof()`. Conservative lags where timestamps are missing: prices close+3h; quarterly results +60d; annual +90d.
-3. **0003 Universe.** U1 compiled Nifty 100 membership; U2 liquidity fallback.
-4. **0004 Window.** Simulation starts 1 Jan 2019, when the ETF controls exist. This avoids grandfathering.
-5. **0005 Scope.** Version A only. Version B starts only after A3 (replication) passes.
+1. 0001 Storage. Parquet tables rebuilt from immutable raw; no cache of derived data; no catalog.
+2. 0002 PIT. `available_at` + `asof()`. Conservative lags where timestamps are missing: prices close+3h; quarterly results +60d; annual +90d.
+3. 0003 Universe. U1 compiled Nifty 100 membership; U2 liquidity fallback.
+4. 0004 Window. Simulation starts 1 Jan 2019, when the ETF controls exist. This avoids grandfathering.
+5. 0005 Scope. Version A only. Version B starts only after A3 (replication) passes.
