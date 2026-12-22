@@ -239,12 +239,18 @@ def build_panel() -> dict[str, pd.DataFrame]:
     return panel
 
 
+ISIN_LAG = 5
 ACTIONS_FILE = Path(__file__).with_name("actions.csv")
+
+
+def _isin_changed(old, following: pd.Series) -> bool:
+    return isinstance(old, str) and bool((following.dropna() != old).any())
 
 
 def load_actions(px_unconfirmed: Prices, isin: pd.DataFrame) -> list[Action]:
     """Corporate actions with evidence beyond the price move: reviewed rows of actions.csv, plus
-    split-sized moves on the very day the ISIN changed (a face-value split gets a new ISIN)."""
+    split-sized moves where the ISIN changes within ISIN_LAG sessions (a face-value split gets a new
+    ISIN, usually on the record date, one or two sessions after the price falls on the ex-date)."""
     df = pd.read_csv(ACTIONS_FILE, parse_dates=["date"], comment="#").fillna({"to": "", "ratio": 1.0})
     if bad := set(df["kind"]) - {"split", "bonus", "merger", "genuine"}:
         raise ValueError(f"actions.csv: unknown kind {sorted(bad)}")
@@ -252,9 +258,9 @@ def load_actions(px_unconfirmed: Prices, isin: pd.DataFrame) -> list[Action]:
         raise ValueError("actions.csv: every row needs evidence")
     acts = [Action(r.date, r.sym, r.kind, float(r.ratio), r.to) for r in df.itertuples()]
     seen = {(a.date, a.sym) for a in acts}
-    last_isin = isin.ffill().shift(1)
+    before = isin.ffill().shift(1)
     for d, s, r in px_unconfirmed.unresolved:
-        if (d, s) not in seen and isinstance(last_isin.at[d, s], str) and isin.at[d, s] != last_isin.at[d, s]:
+        if (d, s) not in seen and _isin_changed(before.at[d, s], isin[s].loc[d:].iloc[: ISIN_LAG + 1]):
             acts.append(Action(d, s, "split", min(SPLIT_RATIOS, key=lambda k: abs(r / k - 1))))
     return acts
 

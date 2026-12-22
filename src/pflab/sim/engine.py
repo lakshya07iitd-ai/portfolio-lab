@@ -2,7 +2,7 @@
 
 Prices are wide DataFrames (index = sessions, columns = instruments):
   close  raw close, NaN when not traded
-  prev   exchange previous close (NSE adjusts it for corporate actions on ex-date)
+  prev   exchange previous close (NSE almost never adjusts it: 4 of 483,660 pairs in 2018)
 Share counts change only on evidence:
   - the exchange itself adjusted prev close, on a session that directly follows a traded one; or
   - the event is in `actions` (ISIN change, or a reviewed row of data/actions.csv).

@@ -96,7 +96,7 @@ def test_isin_change_confirms_a_split_and_price_alone_does_not():
     close = pd.DataFrame({"A": 100.0, "B": 100.0}, index=idx)
     close.iloc[10:] = 50.0
     isin = pd.DataFrame({"A": "X1", "B": "Y1"}, index=idx)
-    isin.loc[idx[10] :, "A"] = "X2"
+    isin.loc[idx[11] :, "A"] = "X2"  # record date: one session after the ex-date
     acts = load_actions(Prices(close, close.shift(1)), isin)
     assert [(a.date, a.sym, a.kind, a.ratio) for a in acts if a.date == idx[10]] == [(idx[10], "A", "split", 2)]
 
