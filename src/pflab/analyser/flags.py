@@ -13,7 +13,7 @@ from importlib.resources import files
 import pandas as pd
 
 from ..data.indianapi import Company
-from .metrics import NOT_MEANINGFUL, YEAR, ratios, show
+from .metrics import KNOWN, NOT_MEANINGFUL, YEAR, ratios, show
 
 LIMITS = tomllib.loads(files(__package__).joinpath("flags.toml").read_text())
 RAISED, HIGH, CLEAR, UNKNOWN, EXEMPT = "LOOK", "HIGH", "clear", "unknown", "not applied"
@@ -145,4 +145,8 @@ def check(c: Company, opinion: str | None = None) -> pd.DataFrame:
         status = UNKNOWN if why else HIGH if debt > rule["high_above"] else RAISED if debt > rule["above"] else CLEAR
         add("High debt", "watch", status, f"net debt is {text} EBITDA")
     add("Pledged shares", "watch", UNKNOWN, "not in this data: see the shareholding filing")
-    return pd.DataFrame(out, columns=COLUMNS)
+    table = pd.DataFrame(out, columns=COLUMNS)
+    if c.symbol in KNOWN["owns_a_lender"]:
+        lending = table.flag.isin(["Cash drain", "Weak cash conversion", "High accrual gap", "High debt"])
+        table.loc[lending & table.status.isin([RAISED, HIGH]), "evidence"] += "; includes its lending business"
+    return table

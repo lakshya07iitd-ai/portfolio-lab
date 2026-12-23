@@ -41,7 +41,11 @@ def test_headline_names_flags_and_says_what_was_not_checked():
 
 def test_page_always_states_its_limits():
     html = company.page(made())
-    for line in ("have not been compared with the annual report", "Private use only", "not advice to buy or sell"):
+    for line in (
+        "have not been compared with the annual report",
+        "Private use only",
+        "They are not advice, and must not be shared",
+    ):
         assert line in html
 
 
@@ -74,11 +78,13 @@ def test_command_writes_both_files(tmp_path, monkeypatch):
     monkeypatch.setattr(indianapi, "STORE", tmp_path)
     monkeypatch.setattr(xbrl, "STORE", tmp_path)
     monkeypatch.setattr(sources, "ROOT", tmp_path)
+    monkeypatch.setattr(indianapi, "prices", lambda *a: None)
     (tmp_path / "ABC__2026-12-23.json").write_text(json.dumps(answer([period(e) for e in YEARS])))
     cli.main(["analyse", "ABC"])
     d = json.loads((tmp_path / "site" / "ABC.json").read_text())
-    assert d["schema"] == 1 and d["source"]["fetched"] == "2026-12-23"
-    assert (tmp_path / "site" / "ABC.html").read_text() == company.page(d)
+    assert d["schema"] == company.SCHEMA and d["source"]["fetched"] == "2026-12-23"
+    assert (tmp_path / "site" / "ABC.html").read_text() == company.page(d, {"ABC": d})
+    assert d["mark"]["word"] == "No mark" and d["prices"] is None
 
 
 def test_a_flag_that_did_not_fire_cannot_be_misread():
@@ -97,3 +103,17 @@ def test_newest_year_comes_first_in_every_table_row():
 def test_large_axis_labels_switch_to_lakh_crore_before_they_are_cut_off():
     html = company._chart("Revenue", ["2026-03-31"], [("Revenue", [87584])], "cr")
     assert "Rs lakh crore" in html and "100,000" not in html and "1,00,000" not in html
+
+
+def test_a_lender_inside_the_group_is_explained_on_the_page_and_beside_the_flag():
+    d = answer([period(YEARS[0], bal=BAL | {"TotalDebt": 900}), *[period(e) for e in YEARS[1:]]], code="M&M")
+    page = company.page(company.document(parse(d, "M&M"), None, []))
+    assert "Know this first" in page and "Mahindra Finance" in page and "includes its lending business" in page
+    plain = company.page(made(period(YEARS[0], INC | {"UnusualExpense(Income)": 0})))
+    assert "Know this first" not in plain
+
+
+def test_december_year_ends_are_named_as_such():
+    years = [period(f"{y}-12-31") for y in range(2025, 2020, -1)]
+    html = company.page(company.document(parse(answer(years), "ABC"), None, []))
+    assert "year to December" in html and "Dec 2025" in html and "March" not in html

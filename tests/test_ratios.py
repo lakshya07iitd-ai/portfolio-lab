@@ -209,7 +209,7 @@ def test_a_15_month_year_is_left_out():
             "not supported",
         ),
         (answer([]), "no yearly accounts"),
-        (answer([THREE[0], THREE[0]]), "two annual periods"),
+        (answer([THREE[0], period("2026-03-31", INC | {"TotalRevenue": 1001})]), "two annual periods"),
         ({"error": "Stock not found"}, "Stock not found"),
     ],
 )
@@ -282,3 +282,46 @@ def test_snapshot_never_reaches_a_backtest():
     src = Path(indianapi.__file__).parents[1]
     files = [src / "backtest.py", *(src / "signals").glob("*.py"), *(src / "sim").glob("*.py")]
     assert not [f.name for f in files if "indianapi" in f.read_text() or "analyser" in f.read_text()]
+
+
+def test_a_quarter_listed_twice_with_the_same_figures_is_used_once():
+    q = quarter("2026-06-30")
+    again = q | {"stockFinancialMap": q["stockFinancialMap"] | {"BAL": []}}
+    c = parse(answer([*THREE, q, again]), "ABC")
+    assert list(c.quarters.index) == [pd.Timestamp("2026-06-30")]
+
+
+def test_price_after_a_split_is_held_back():
+    d = answer()
+    d["stockDetailsReusableData"] |= {"ylow": str(10 * float(d["stockDetailsReusableData"]["price"])), "yhigh": "1e9"}
+    c = parse(d, "ABC")
+    assert "52-week range" in c.warnings[0] and pd.isna(c.market_cap)
+    d["stockDetailsReusableData"]["ylow"] = str(1.1 * float(d["stockDetailsReusableData"]["price"]))
+    assert not parse(d, "ABC").warnings  # an ordinary new low
+
+
+def test_pe_is_not_shown_when_the_profit_is_a_one_off_gain():
+    gain = INC | {"UnusualExpense(Income)": -300}
+    r = metrics.ratios(parse(answer([period("2026-03-31", gain), *THREE[1:]]), "ABC"))
+    assert r[r.metric == "P/E"].why.item() == "not meaningful"
+
+
+def test_big_one_offs_are_explained_and_small_ones_are_not():
+    c = parse(answer([period("2026-03-31", INC | {"UnusualExpense(Income)": -30}), *THREE[1:]]), "ABC")
+    assert "one-off gains of Rs 30 crore" in metrics.context(c)[0]
+    c = parse(answer([period("2026-03-31", INC | {"UnusualExpense(Income)": 5}), *THREE[1:]]), "ABC")
+    assert metrics.context(c) == []
+
+
+def test_years_before_a_split_off_company_had_a_business_are_dropped():
+    empty = period("2023-03-31", {"TotalRevenue": 0, "TotalOperatingExpense": 0, "OperatingIncome": 0}, {}, {})
+    assert pd.Timestamp("2023-03-31") not in parse(answer([*THREE, empty]), "ABC").years.index
+
+
+def test_no_answer_from_the_service_is_reported_not_a_crash(tmp_path, monkeypatch):
+    def fail(*a, **k):
+        raise indianapi.requests.ConnectionError
+
+    monkeypatch.setattr(indianapi.requests, "get", fail)
+    with pytest.raises(Unusable, match="did not answer"):
+        indianapi.load("ABC", store=tmp_path)

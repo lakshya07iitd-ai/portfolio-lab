@@ -1,0 +1,23 @@
+# Facts about a company that change how its figures read. Kept by hand, each with a source; surely not complete.
+# They add a sentence. They never change a number or a red-flag result.
+
+[owns_a_lender]
+text = "Owns a lending business ({}). Its loans and borrowings are in these accounts, so debt looks higher and operating cash lower than for the main business alone. Interest cover may leave out the lender's own interest."
+BAJAJ-AUTO = "Bajaj Auto Credit"    # investors.bajajauto.com/ar26
+GRASIM = "Aditya Birla Capital"     # grasim.com, annual report 2025-26
+LT = "L&T Finance"                  # investors.larsentoubro.com, Overall Financial Review 2025-26
+"M&M" = "Mahindra Finance"          # mahindra.com, annual report FY2026
+TVSMOTOR = "TVS Credit"             # tvsmotor.com, annual report 2025-26
+
+# Source: NSE Indices press releases, listed in github.com/marketcalls/india-index-pit-universe
+[split_up]
+text = "{}. Years before and after may cover different businesses, so be careful with growth, trends and 3-year figures."
+ENRIN = "Split from Siemens in April 2025"
+HINDUNILVR = "Its ice-cream business was split off in December 2025"
+INDIAGLYCO = "Two of its businesses were split off in 2026"  # livemint.com, 2 Sep 2026
+ITC = "Its hotels business was split off in January 2025"
+SIEMENS = "Its energy business was split off in April 2025"
+TMCV = "Split from the old Tata Motors in October 2025"
+TMPV = "Its commercial-vehicle business was split off in October 2025"
+VAML = "Split from Vedanta in April 2026"
+VEDL = "Four businesses, including aluminium, were split off in April 2026"

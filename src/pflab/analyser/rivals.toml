@@ -1,0 +1,50 @@
+# Who competes with whom, sorted by hand by what the company sells. The source's own industry labels are too rough:
+# it files Adani Enterprises under coal and Asian Paints under chemicals. Reasons: DECISIONS.md, 23 Dec 2026.
+# A company sits in one group. Those left out have no close listed rival here (see [alone]).
+
+[groups]
+"IT services" = ["TCS", "INFY", "HCLTECH", "WIPRO", "TECHM", "LTM"]
+"Cement" = ["ULTRACEMCO", "AMBUJACEM", "SHREECEM", "DALBHARAT", "JKCEMENT"]
+"Medicines" = ["SUNPHARMA", "CIPLA", "DRREDDY", "ZYDUSLIFE", "TORNTPHARM", "DIVISLAB", "LUPIN"]
+"Hospitals" = ["APOLLOHOSP", "MAXHEALTH", "FORTIS"]
+"Cars" = ["MARUTI", "HYUNDAI", "TMPV", "M&M"]
+"Two-wheelers" = ["BAJAJ-AUTO", "TVSMOTOR", "EICHERMOT", "HEROMOTOCO"]
+"Trucks and buses" = ["TMCV", "ASHOKLEY"]
+"Car parts" = ["BOSCHLTD", "MOTHERSON", "UNOMINDA"]
+"Steel" = ["TATASTEEL", "JSWSTEEL", "JINDALSTEL", "SAIL"]
+"Aluminium, zinc and other metals" = ["HINDALCO", "VAML", "VEDL", "HINDZINC", "NATIONALUM"]
+"Paints and adhesives" = ["ASIANPAINT", "BERGEPAINT", "PIDILITIND"]
+"Soap, shampoo and home care" = ["HINDUNILVR", "GODREJCP", "DABUR", "MARICO"]
+"Packaged food and drinks" = ["NESTLEIND", "BRITANNIA", "TATACONSUM", "VBL"]
+"Cigarettes" = ["ITC", "GODFRYPHLP"]
+"Supermarkets and fashion stores" = ["DMART", "TRENT", "VMM"]
+"Jewellery" = ["TITAN", "KALYANKJIL", "SENCO"]
+"Telecom" = ["BHARTIARTL", "JPL", "IDEA"]
+"Power producers" = ["NTPC", "TATAPOWER", "ADANIPOWER", "ADANIGREEN", "JSWENERGY"]
+"Power lines" = ["POWERGRID", "ADANIENSOL"]
+"Oil refining and fuel" = ["RELIANCE", "IOC", "BPCL", "HINDPETRO"]
+"Oil and gas production" = ["ONGC", "OIL"]
+"Natural gas" = ["GAIL", "PETRONET"]
+"Electrical equipment" = ["ABB", "SIEMENS", "CGPOWER", "POWERINDIA", "ENRIN"]
+"Cables and switches" = ["POLYCAB", "KEI", "HAVELLS"]
+"Engines" = ["CUMMINSIND", "KIRLOSENG"]
+"Defence and shipbuilding" = ["BEL", "HAL", "MAZDOCK", "COCHINSHIP"]
+"Ports" = ["ADANIPORTS", "JSWINFRA"]
+"Property" = ["DLF", "LODHA", "GODREJPROP"]
+"Food and grocery delivery" = ["ETERNAL", "SWIGGY"]
+
+[note]
+"Oil refining and fuel" = "Reliance also earns from Jio and shops, so it is only partly comparable."
+"Cars" = "M&M also sells tractors and owns a lender. Tata's figures include Jaguar Land Rover."
+"Cigarettes" = "ITC also sells food, paper and farm goods."
+"Car parts" = "These three make different parts, so compare them loosely."
+
+[alone]
+ADANIENT = "It is a mix of airports, coal, roads and new businesses."
+COALINDIA = "It mines most of India's coal. No listed company is close."
+GRASIM = "It is a mix of fibre, chemicals, paint, cement and finance."
+INDIAGLYCO = "Its plant-based chemicals have no close match here."
+INDIGO = "No other Indian airline has comparable listed accounts here."
+LT = "No other Indian builder is close in size or range."
+SOLARINDS = "Its mix of mining explosives and defence has no close match here."
+VIKASLIFE = "No comparable company is saved here."
