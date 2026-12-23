@@ -71,6 +71,8 @@ class Company:
     quarters: pd.DataFrame  # one row per quarter end
     warnings: list[str] = field(default_factory=list)
     fetched: str = ""  # day the response was saved
+    description: str = ""
+    peers: list[str] = field(default_factory=list)  # names the source gives as peers
 
 
 def _number(v) -> float:
@@ -195,6 +197,8 @@ def parse(data: dict, symbol: str) -> Company:
         years=years,
         quarters=quarters,
         warnings=warnings,
+        description=profile.get("companyDescription") or "",
+        peers=[p["companyName"] for p in profile.get("peerCompanyList") or [] if p.get("companyName")],
     )
 
 
@@ -227,6 +231,20 @@ def load(symbol: str, refresh: bool = False, store: Path | None = None) -> Compa
     data = _get("stock", symbol, {"name": symbol})
     company = parse(data, symbol)  # only usable responses are saved
     company.fetched = f"{pd.Timestamp.now():%Y-%m-%d}"
+    store.mkdir(parents=True, exist_ok=True)
+    (store / f"{symbol}__{company.fetched}.json").write_text(json.dumps(data))
+    return company
+
+
+def load_by_name(name: str, store: Path | None = None) -> Company:
+    """Fetch a company the source names as a peer, whose NSE symbol we do not know yet (one credit), and save it."""
+    data = _get("stock", name, {"name": name})
+    symbol = (data.get("companyProfile") or {}).get("exchangeCodeNse") or ""
+    if not re.fullmatch(r"[A-Z0-9&-]+", symbol):
+        raise Unusable(f"{name}: no NSE symbol")
+    company = parse(data, symbol)
+    company.fetched = f"{pd.Timestamp.now():%Y-%m-%d}"
+    store = store or STORE
     store.mkdir(parents=True, exist_ok=True)
     (store / f"{symbol}__{company.fetched}.json").write_text(json.dumps(data))
     return company

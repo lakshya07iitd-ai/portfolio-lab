@@ -15,7 +15,7 @@ from ..analyser import metrics
 from ..analyser.mark import BUY, SELL, mark
 from ..data.indianapi import Company
 
-SCHEMA = 3
+SCHEMA = 4
 MEANING = {
     "ROCE": "Operating profit earned on each Rs 100 of money used in the business, from owners and lenders",
     "Cash conversion, 3 years": "How much of the reported profit arrived as cash. Near or above 1 is reassuring",
@@ -96,6 +96,7 @@ def document(c: Company, opinion: str | None, comparison: list[str], prices: pd.
         ],
         "flags": flags,
         "prices": history,
+        "clues": {"text": c.description, "peers": c.peers},
         "price_change": change,
         "mark": mark(flags, prices),
         "context": [*c.warnings, *metrics.context(c)],
@@ -325,12 +326,23 @@ def _rival_section(d: dict, others: dict[str, dict]) -> str:
     pe = next(f["result"] for f in r["figures"] if f["name"] == "P/E")
     if pe in ("higher", "lower"):
         said.append(f"Its P/E is {pe} than theirs.")
+    heading = (
+        f"Against its rivals: {r['group'] if r['group'] == 'IT services' else r['group'].lower()}" if r["group"] else ""
+    )
+    chosen = "".join(
+        f"<li><b>{e(others[p['symbol']]['name'])}</b> ({'likely' if p['sure'] else 'possible'}): {e('; '.join(p['why']))}.</li>"
+        for p in r.get("picks", [])
+        if p["symbol"] in others
+    )
+    if chosen:
+        heading = "Against its likely rivals"
+        chosen = f"<p>Picked by the competitor finder, not by hand. About 1 in 8 picks was wrong when we tested it.</p><ul>{chosen}</ul>"
     link = "#compare/" + ",".join([d["symbol"], *r["symbols"]][:4])
     label = "Rival" if len(rivals) == 1 else "Middle of its rivals"
     return (
-        f"<section><h2>Against its rivals: {e(r['group'].lower() if r['group'] != 'IT services' else r['group'])}</h2>"
+        f"<section><h2>{heading}</h2>"
         f"<p>{e(' '.join(said))}</p>{f'<p>{e(r["note"])}</p>' if r['note'] else ''}"
-        f'<div class="scroll" tabindex="0" role="region" aria-label="Rivals"><table class="rivals"><thead><tr><th scope="col">Company</th>'
+        f'{chosen}<div class="scroll" tabindex="0" role="region" aria-label="Rivals"><table class="rivals"><thead><tr><th scope="col">Company</th>'
         f'{"".join(f"<th scope=col>{e(f['name'])}</th>" for f in heads)}<th scope="col">Price, 1 year</th></tr></thead><tbody>{row(d, True)}'
         f"{''.join(map(row, rivals))}"
         + (f'<tr class="mid"><th scope="row">{label}</th>{middle}<td></td></tr>' if len(rivals) > 1 else "")
