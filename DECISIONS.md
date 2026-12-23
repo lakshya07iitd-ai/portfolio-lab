@@ -22,3 +22,5 @@ Test files may include one or two companies outside Nifty 100, only to check tha
 **Revised the same day after the outside review.** Ratios and red-flag limits changed before any was calculated, so no result was seen first. Piotroski F and Beneish M (in frozen §6.4) are postponed: the filings lack the inputs. Reasons are in the plan, sections 4, 5 and 10.
 
 **Data source, same day.** The owner chose indianapi.in with a free key. Reason: NSE's terms forbid automated collection, and hand downloads do not scale. It was compared with the three filings already read (plan, section 2) before use. The red-flag limits in plan section 5 were committed before any ratio was calculated and stay as they are.
+
+**Red flags, same day.** Limits were committed (13f4d03) before the flag code was written or run. The file is `flags.toml` inside the package, not `config/flags.yaml`: reading YAML would need a new dependency.

@@ -6,6 +6,7 @@ pflab backtest --real       full backtest on cached real data
 pflab import-filings FOLDER  read company results (XBRL files you downloaded) into the facts table
 pflab facts SYMBOL          show what the filings say about one company
 pflab ratios SYMBOL...      ratios for one or more companies (uses 1 indianapi.in credit per new company)
+pflab flags SYMBOL...       red flags for one or more companies (same data)
 """
 
 from __future__ import annotations
@@ -77,6 +78,40 @@ def ratios(symbols: list[str], refresh: bool) -> None:
         raise SystemExit(1)
 
 
+def flags(symbols: list[str], refresh: bool) -> None:
+    import pandas as pd
+
+    from .analyser import flags as rules
+    from .data import indianapi, xbrl
+
+    log = xbrl.STORE / "log.csv"
+    held = pd.read_csv(log) if log.exists() else None
+    shown, failed = 0, []
+    for s in symbols:
+        try:
+            c = indianapi.load(s, refresh)
+        except indianapi.Unusable as e:
+            failed.append(str(e))
+            print(f"\n{e}")
+            continue
+        end, opinion = c.years.index[-1], None
+        if held is not None:
+            h = held[(held.status == "ok") & (held.symbol == c.symbol) & (held.basis == "consolidated")]
+            h = h[h.period_end == f"{end:%Y-%m-%d}"].opinion.dropna()
+            opinion = h.iloc[-1] if len(h) else None
+        t = rules.check(c, opinion)
+        print(f"\n{c.name} ({c.symbol}), {c.industry}. Accounts to {end:%b %Y}")
+        for r in t.itertuples():
+            print(f"  {r.status:12}{r.flag:42}{r.evidence}")
+        shown += 1
+    print(
+        "\nLOOK / HIGH = look into it, not proof of trouble and not advice. The limits for cash conversion, accruals,"
+    )
+    print("days, cover and debt are untested. unknown = could not be checked, which is not the same as clear.")
+    if failed and not shown:
+        raise SystemExit(1)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="pflab", description="Indian portfolio research lab")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -91,13 +126,14 @@ def main(argv: list[str] | None = None) -> None:
     fa.add_argument("symbol")
     fa.add_argument("--standalone", action="store_true", help="standalone instead of consolidated")
     fa.add_argument("--asof", metavar="YYYY-MM-DD", help="only what was public on this day")
-    ra = sub.add_parser("ratios", help="profit, debt, cash and price ratios for named companies")
-    ra.add_argument("symbols", nargs="+", metavar="SYMBOL")
-    ra.add_argument("--refresh", action="store_true", help="fetch again instead of using the saved copy")
+    for name, text in (("ratios", "profit, debt, cash and price ratios"), ("flags", "red flags")):
+        ra = sub.add_parser(name, help=f"{text} for named companies")
+        ra.add_argument("symbols", nargs="+", metavar="SYMBOL")
+        ra.add_argument("--refresh", action="store_true", help="fetch again instead of using the saved copy")
     a = ap.parse_args(argv)
 
-    if a.cmd == "ratios":
-        ratios(a.symbols, a.refresh)
+    if a.cmd in ("ratios", "flags"):
+        (ratios if a.cmd == "ratios" else flags)(a.symbols, a.refresh)
         return
 
     if a.cmd in ("import-filings", "facts"):
