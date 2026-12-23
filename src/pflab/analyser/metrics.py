@@ -6,6 +6,9 @@ A number that cannot be worked out is NaN with a reason: "unknown" (data missing
 
 from __future__ import annotations
 
+import tomllib
+from pathlib import Path
+
 import pandas as pd
 
 from ..data.indianapi import Company
@@ -38,6 +41,7 @@ METRICS = {
     "Current ratio": ("x", False),
     "P/B": ("x", False),
 }
+KNOWN = tomllib.loads(Path(__file__).with_name("companies.toml").read_text(encoding="utf-8"))
 LATEST = "latest"  # price ratios: last four quarters if available, else the last full year
 
 
@@ -108,16 +112,19 @@ def _year(y: pd.DataFrame, q: pd.DataFrame, end: pd.Timestamp) -> dict[str, tupl
     }
 
 
+INCOME = ["ebit", "owners_profit", "one_offs"]
+
+
 def last_twelve_months(c: Company) -> tuple[pd.Series, str]:
-    """EBIT and owners' profit of the last four quarters; the last full year if a quarter is missing."""
+    """EBIT, owners' profit and one-offs of the last four quarters; the last full year if a quarter is missing."""
     q = c.quarters
     if len(q):
         ends = [(q.index[-1] - pd.DateOffset(months=3 * i)) + pd.offsets.MonthEnd(0) for i in range(4)]
         if q.index[-1] > c.years.index[-1] and all(e in q.index for e in ends):
-            four = q.loc[ends, ["ebit", "owners_profit"]].sum(skipna=False)
-            if four.notna().all():
+            four = q.loc[ends, INCOME].sum(skipna=False)
+            if four[["ebit", "owners_profit"]].notna().all():
                 return four, f"four quarters to {q.index[-1]:%b %Y}"
-    return c.years.iloc[-1][["ebit", "owners_profit"]], f"year to {c.years.index[-1]:%b %Y}"
+    return c.years.iloc[-1][INCOME], f"year to {c.years.index[-1]:%b %Y}"
 
 
 def ratios(c: Company) -> pd.DataFrame:
@@ -126,13 +133,30 @@ def ratios(c: Company) -> pd.DataFrame:
     income, _ = last_twelve_months(c)
     sheets = pd.concat([c.years, c.quarters]).sort_index(kind="stable").dropna(subset=["debt", "cash", "equity_owners"])
     b = sheets.iloc[-1] if len(sheets) else pd.Series(float("nan"), index=c.years.columns)
+    pe = _div(c.market_cap, income.owners_profit)
+    if income.owners_profit > 0 >= income.owners_profit + income.one_offs:
+        pe = float("nan"), NOT_MEANINGFUL  # the profit is a one-off gain (one-offs are before tax; a gain is negative)
     ev = c.market_cap + b.debt + b.equity_minority - b.cash
     rows += [
         ("EV / EBIT", LATEST, *_div(ev, income.ebit)),
-        ("P/E", LATEST, *_div(c.market_cap, income.owners_profit)),
+        ("P/E", LATEST, *pe),
         ("P/B", LATEST, *_div(c.market_cap, b.equity_owners)),
     ]
     return pd.DataFrame(rows, columns=["metric", "period", "value", "why"])
+
+
+def context(c: Company) -> list[str]:
+    """What to know about this company before reading its figures."""
+    out = [k["text"].format(k[c.symbol]) for k in KNOWN.values() if c.symbol in k]
+    income, when = last_twelve_months(c)
+    if abs(income.one_offs) > 0.2 * abs(income.owners_profit):
+        result = "Loss" if income.owners_profit < 0 else "Profit"
+        kind = "gains" if income.one_offs < 0 else "losses"
+        out.append(
+            f"{result} of Rs {abs(income.owners_profit):,.0f} crore for the {when} includes one-off {kind} of "
+            f"Rs {abs(income.one_offs):,.0f} crore before tax, so P/E is a poor guide."
+        )
+    return out
 
 
 def notes(c: Company) -> list[str]:

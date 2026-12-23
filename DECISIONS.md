@@ -24,3 +24,9 @@ Test files may include one or two companies outside Nifty 100, only to check tha
 **Data source, same day.** The owner chose indianapi.in with a free key. Reason: NSE's terms forbid automated collection, and hand downloads do not scale. It was compared with the three filings already read (plan, section 2) before use. The red-flag limits in plan section 5 were committed before any ratio was calculated and stay as they are.
 
 **Red flags, same day.** Limits were committed (13f4d03) before the flag code was written or run. The file is `flags.toml` inside the package, not `config/flags.yaml`: reading YAML would need a new dependency.
+
+**Nifty 100 coverage, same day.** 77 non-financial members of 2 Dec 2026 (list: marketcalls/india-index-pit-universe, already used by the backtest) were fetched for 67 credits; the 23 financial companies were left out. Reading the results showed four ways a correct-looking number misled, so the display changed. No red-flag limit changed.
+- *Price ratios held back when the price is over 20% outside its own 52-week range.* Bosch showed P/E 3.5 on the day of its 1-to-20 split and bonus, because the source had updated the price but not the share count.
+- *P/E is "not meaningful" when the profit exists only because of one-off gains.* Vodafone Idea showed P/E 3.2 from a Rs 57,491 crore gain. One-offs above 20% of profit are explained in a note. That 20% is a display choice, not a tested limit.
+- *`companies.toml` names groups that own a lender and companies that were split up.* It adds sentences and changes no number or flag result. It is kept by hand and is surely incomplete.
+- *A quarter listed twice with the same figures is used once.* Siemens changed its year-end.

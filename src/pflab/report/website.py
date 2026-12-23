@@ -11,7 +11,7 @@ from html import escape
 from pathlib import Path
 
 from ..analyser import flags as rules
-from .company import ICON, SCHEMA, body, cell_text, frame
+from .company import ICON, SCHEMA, body, cell_text, frame, month
 
 LIST = ("ROCE", "EBIT margin", "Revenue growth", "Cash conversion, 3 years", "Net debt / EBITDA", "P/E")
 MOST = 4  # companies side by side
@@ -72,7 +72,7 @@ for(const s of list){const th=el('th');th.scope='col';const a=el('a',by[s].name)
 const head=el('thead');head.append(h);const b=el('tbody');
 const line=(name,small,fill)=>{const r=el('tr'),th=el('th',name);th.scope='row';if(small)th.append(el('small',small));r.append(th);for(const s of list){const d=el('td');fill(d,by[s]);r.append(d)}b.append(r)};
 line('Accounts to',null,(d,c)=>{d.textContent=c.end});
-line('Red flags','Limits not tested yet',(d,c)=>{for(const f of c.raised)d.append(el('span',f.name,'pill '+f.css));if(!c.raised.length)d.textContent='None raised';d.append(el('small',c.skipped))});
+line('Red flags','Limits not tested yet',(d,c)=>{for(const f of c.raised)d.append(el('span',f.name,'pill '+f.css));if(!c.raised.length)d.textContent='None raised';d.append(el('small',c.skipped+(c.context?"; read its note first":"")))});
 D[0].cells.forEach((m,i)=>line(m.name,m.meaning,(d,c)=>{d.textContent=c.cells[i].text;if(c.cells[i].gap)d.className='gap'}));
 t.append(head,b);box.append(t)}
 function route(){let h='';try{h=decodeURIComponent(location.hash.slice(1))}catch{}
@@ -106,7 +106,8 @@ def _summary(d: dict) -> dict:
         "symbol": d["symbol"],
         "name": d["name"],
         "industry": d["industry"],
-        "end": f"{'Mar' if d['years'][-1][5:7] == '03' else d['years'][-1][5:7]} {d['years'][-1][:4]}",
+        "end": month(d["years"][-1]),
+        "context": len(d["context"]),
         "raised": [{"name": f["flag"], "css": ICON[f["status"]][0]} for f in raised],
         "skipped": _skipped(d["flags"]),
         "cells": [
@@ -137,7 +138,7 @@ def website(docs: list[dict]) -> str:
         return (
             f'<tr data-s="{e(c["symbol"])}"><th scope="row"><input type="checkbox" aria-label="Compare {e(c["name"])}">'
             f'<a href="#{e(c["symbol"])}">{e(c["name"])}</a><small>{e(c["symbol"])} · {e(c["industry"])}</small></th>'
-            f"<td>{flag}<small>{c['skipped']}</small></td>{cells}</tr>"
+            f"<td>{flag}<small>{c['skipped']}</small>{'<small>read the note first</small>' if c['context'] else ''}</td>{cells}</tr>"
         )
 
     options = "".join(f'<option value="{e(m)}">{e(m)}, highest first</option>' for m in LIST)
@@ -149,7 +150,7 @@ def website(docs: list[dict]) -> str:
     content = f"""<nav aria-label="Main"><a id="to-home" href="#">All companies</a><a id="to-compare" href="#compare/">Compare</a>
 <small>Private. Data fetched {e(fetched or "on an unknown date")}</small></nav>
 <main><div id="home"><header><h1>Company analyser</h1>
-<p class="soft">Profit, debt, cash and red flags for {len(docs)} companies. For study, not advice to buy or sell.</p></header>
+<p class="soft">Profit, debt, cash and red flags for {len(docs)} companies. Banks, lenders and insurers are not covered. For study, not advice to buy or sell.</p></header>
 <section><div class="bar"><label for="q">Search<input id="q" type="search" placeholder="Name, symbol or industry" autocomplete="off"></label>
 <label for="sort">Sort by<select id="sort"><option value="name">Name</option><option value="flags">Flags raised, most first</option>{options}</select></label>
 <button id="go" type="button" disabled>Compare</button></div>

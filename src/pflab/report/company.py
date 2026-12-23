@@ -14,7 +14,7 @@ from ..analyser import flags as rules
 from ..analyser import metrics
 from ..data.indianapi import Company
 
-SCHEMA = 1
+SCHEMA = 2
 MEANING = {
     "ROCE": "Operating profit earned on each Rs 100 of money used in the business, from owners and lenders",
     "Cash conversion, 3 years": "How much of the reported profit arrived as cash. Near or above 1 is reassuring",
@@ -81,7 +81,8 @@ def document(c: Company, opinion: str | None, comparison: list[str]) -> dict:
             for m, (u, h) in metrics.METRICS.items()
         ],
         "flags": flags[["flag", "kind", "status", "evidence"]].to_dict("records"),
-        "notes": [*c.warnings, *metrics.notes(c), *comparison],
+        "context": [*c.warnings, *metrics.context(c)],
+        "notes": [*metrics.notes(c), *comparison],
         "limits": LIMITS,
     }
 
@@ -93,6 +94,10 @@ def rupees(v: float, places: int = 0) -> str:
     while head:
         head, tail = head[:-2], f"{head[-2:]},{tail}"
     return ("−" if v < 0 and float(whole + "." + (part or "0")) else "") + tail + (f".{part}" if part else "")
+
+
+def month(day: str) -> str:
+    return f"{pd.Timestamp(day):%b %Y}"
 
 
 def cell_text(cell: dict, unit: str) -> str:
@@ -149,7 +154,7 @@ def _chart(title: str, years: list[str], series: list[tuple[str, list]], unit: s
                     f'<path class="s{k + 1}" d="M{x:.1f} {a:.1f}V{b + s * r:.1f}Q{x:.1f} {b:.1f} {x + r:.1f} {b:.1f}'
                     f'H{x + bar - r:.1f}Q{x + bar:.1f} {b:.1f} {x + bar:.1f} {b + s * r:.1f}V{a:.1f}Z"/>'
                 )
-        tip = escape(f"Year to Mar {year[:4]}" if year[5:7] == "03" else f"Year to {year}")
+        tip = f"Year to {month(year)}"
         out.append(f'<text x="{mid:.1f}" y="{h - 6}" text-anchor="middle">{year[2:4]}</text>')
         out.append(
             f'<rect class="hit" x="{left + band * i:.1f}" y="0" width="{band:.1f}" height="{h - bottom}" tabindex="0" '
@@ -158,7 +163,7 @@ def _chart(title: str, years: list[str], series: list[tuple[str, list]], unit: s
     key = "".join(f'<span><i class="k{k + 1}"></i>{escape(n)}</span>' for k, (n, _) in enumerate(series))
     legend = f'<div class="key">{key}</div>' if len(series) > 1 else ""
     return (
-        f"<figure><figcaption><b>{escape(title)}</b> <small>{sub}, year to March</small></figcaption>{legend}"
+        f"<figure><figcaption><b>{escape(title)}</b> <small>{sub}, year to {pd.Timestamp(years[-1]):%B}</small></figcaption>{legend}"
         f'<svg viewBox="0 0 {w} {h}" role="group" aria-label="{escape(title)}">{"".join(out)}</svg></figure>'
     )
 
@@ -193,6 +198,7 @@ header,section,footer{padding:28px max(5vw,16px)}header>*,section>*,footer>*{max
 h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin-block:0 8px}h2{font-size:22px;margin-block:0 14px}
 p{margin-block:0 8px}small,.soft{color:var(--soft);font-size:14px}
 .slab{background:var(--slab);color:#101418}.slab h2{font-size:clamp(24px,3.6vw,34px);line-height:1.12;margin-bottom:8px}
+.context{padding-bottom:0}.context ul{margin-block:0;padding-left:20px}.context li{max-width:75ch}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:22px}
 .tiles b{display:block;font-size:30px;line-height:36px}.tiles .gap{font-size:18px}
 .tiles span{display:block;font-weight:600;font-size:14px}.tiles small{display:block;line-height:1.35;margin-top:4px}
@@ -251,6 +257,8 @@ def body(d: dict, years: int = 5) -> str:
     order = list(ICON)
     listed = sorted(d["flags"], key=lambda f: order.index(f["status"]))
     kinds = {kind: "".join(flag(f) for f in listed if f["kind"] == kind) for kind in ("fact", "watch")}
+    context = "".join(f"<li>{e(n)}</li>" for n in d["context"])
+    context = f'<section class="context"><h2>Know this first</h2><ul>{context}</ul></section>' if context else ""
     a, ys = d["accounts"], d["years"]
     roce = {v["period"]: v["value"] for v in ratio["ROCE"]["values"]}
     charts = "".join(
@@ -275,10 +283,7 @@ def body(d: dict, years: int = 5) -> str:
         )
         return f'<tr><th scope="row">{e(r["name"])}<small>{e(r["meaning"])}</small></th>{cells}</tr>'
 
-    heads = "".join(
-        f'<th scope="col">{"Now" if p == metrics.LATEST else "Mar " + p[:4] if p[5:7] == "03" else p}</th>'
-        for p in shown
-    )
+    heads = "".join(f'<th scope="col">{"Now" if p == metrics.LATEST else month(p)}</th>' for p in shown)
     money = "".join(
         f'<tr><th scope="row">{n}</th><td></td>'
         + "".join(f"<td>{'unknown' if v is None else rupees(v)}</td>" for v in a[k][: -years - 1 : -1])
@@ -292,7 +297,7 @@ def body(d: dict, years: int = 5) -> str:
     return f"""<header><h1>{e(d["name"])}</h1>
 <p class="soft">{e(d["symbol"])} · {e(d["industry"])} · Rs {rupees(price["value"], 2) if price["value"] is not None else "unknown"} on {e(price["date"])}{cap}</p></header>
 <section class="slab"><h2>{e(first)}</h2><p>{e(rest)} Accounts to {end}.</p></section>
-<section><h2>Key numbers</h2><div class="tiles">{tiles}</div></section>
+{context}<section><h2>Key numbers</h2><div class="tiles">{tiles}</div></section>
 <section><h2>Over the years</h2><div class="charts">{charts}</div></section>
 <section><h2>Red flags</h2><div class="two"><div><p><b>What the accounts state</b></p><ul class="flags">{kinds["fact"]}</ul></div>
 <div><p><b>Worth looking into</b> <small>limits not tested yet</small></p><ul class="flags">{kinds["watch"]}</ul></div></div></section>

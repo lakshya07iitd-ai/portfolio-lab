@@ -8,6 +8,7 @@ pflab facts SYMBOL          show what the filings say about one company
 pflab ratios SYMBOL...      ratios for one or more companies (uses 1 indianapi.in credit per new company)
 pflab flags SYMBOL...       red flags for one or more companies (same data)
 pflab analyse SYMBOL...     one page per company, and the company.json behind it, in $PFLAB_HOME/site;
+                            ALL = every company saved so far (with --refresh: one credit each);
                             also rebuilds the website there (index.html) from every saved company
 """
 
@@ -64,6 +65,8 @@ def each(symbols: list[str], refresh: bool):
     """Load each company; one that cannot be used is reported and skipped. Exits if none is left."""
     from .data import indianapi
 
+    if symbols == ["ALL"]:
+        symbols = sorted({p.name.split("__")[0] for p in indianapi.STORE.glob("*__*.json")})
     done = 0
     for s in symbols:
         try:
@@ -87,7 +90,7 @@ def ratios(symbols: list[str], refresh: bool) -> None:
         print(f"\n{c.name} ({c.symbol}), {c.industry}. Price Rs {c.price:,.2f} on {c.price_date}")
         for headline in (True, False):
             print(metrics.table(c, headline).to_string())
-        for n in [*c.warnings, *metrics.notes(c), *own_filing(c)[1]]:
+        for n in [*c.warnings, *metrics.context(c), *metrics.notes(c), *own_filing(c)[1]]:
             print(f"  - {n}")
         t = metrics.table(c, True, years=1)
         latest[c.symbol] = t.iloc[:, 0].where(t.iloc[:, 0] != "", t.iloc[:, 1])

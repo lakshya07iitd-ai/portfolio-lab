@@ -113,11 +113,17 @@ def _checked(period: dict, label: str, warnings: list[str]) -> dict[str, dict[st
 
 
 def _frame(periods: list[dict], kind: str, months: int, warnings: list[str]) -> pd.DataFrame:
-    rows = {}
+    rows, seen = {}, {}
     for p in periods:
         if p.get("Type") != kind:
             continue
         end = pd.Timestamp(p["EndDate"])
+        if not _statement(p, "INC").get("TotalRevenue", 1) and not _statement(p, "BAL").get("TotalDebt"):
+            continue  # an empty company before a split-off gave it a business
+        figures = {(s, k): v for s in ("INC", "BAL") for k, v in _statement(p, s).items() if pd.notna(v)}
+        earlier = seen.setdefault(end, figures)
+        if earlier is not figures and all(v == earlier.get(k, v) for k, v in figures.items()):
+            continue  # listed twice, once under each financial year, when a company moves its year-end
         if end in rows:
             raise Unusable(f"two {kind.lower()} periods end on {end:%Y-%m-%d}")
         length = _statement(p, "INC").get("periodLength", months)
@@ -172,7 +178,11 @@ def parse(data: dict, symbol: str) -> Company:
     shares = pd.concat([years.shares, quarters.shares]).sort_index(kind="stable").dropna()
     # share counts are rounded to 0.01 crore, so allow that on top of 5%
     if not (price > 0 and cap > 0 and len(shares) and abs(cap / price - shares.iloc[-1]) <= 0.05 * cap / price + 0.005):
-        warnings.append("market value does not match price x shares; price ratios held back")
+        warnings.append("market value does not match price x shares, as after a bonus issue; price ratios held back")
+        cap = float("nan")
+    low, high = _number(quote.get("ylow")), _number(quote.get("yhigh"))
+    if price < 0.8 * low or price > 1.2 * high:  # false when the range is missing
+        warnings.append("price is far outside its own 52-week range, as after a share split; price ratios held back")
         cap = float("nan")
     return Company(
         symbol=symbol,
@@ -200,7 +210,10 @@ def load(symbol: str, refresh: bool = False, store: Path | None = None) -> Compa
         company.fetched = saved[-1].stem.split("__")[1]
         return company
     key = os.environ.get("INDIANAPI_KEY")
-    r = requests.get(URL, params={"name": symbol}, headers={"X-Api-Key": key} if key else {}, timeout=40)
+    try:
+        r = requests.get(URL, params={"name": symbol}, headers={"X-Api-Key": key} if key else {}, timeout=40)
+    except requests.RequestException as e:
+        raise Unusable(f"{symbol}: indianapi.in did not answer ({type(e).__name__}); try again") from e
     if r.status_code in (401, 403):
         raise Unusable("indianapi.in refused the key: set INDIANAPI_KEY, or save the key in the cloud environment")
     if r.status_code == 429:
