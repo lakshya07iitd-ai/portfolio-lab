@@ -44,7 +44,8 @@ portfolio-lab is a personal research tool for an Indian retail investor (a stude
 
 Plan: `docs/design/Analyser-Plan.md`; decision: `DECISIONS.md`. It moves ahead of the list below.
 - **Step 1 done:** `src/pflab/data/xbrl.py` reads hand-downloaded filings (`pflab import-filings`, `pflab facts`). Checked on 3 real non-financial filings; an NBFC file is refused as intended.
-- **Next: step 2**, the hand check of 3 companies against annual reports. It waits for the owner's downloads (`docs/filings-guide.md`).
+- **Step 2 skipped** by the owner (23 Dec 2026): figures are not compared with annual reports, and the company page must say so (plan, section 9).
+- **Before merging pull request 2:** Astra reviews the parser. **Then step 3**, metrics.
 - Do not automate downloads from NSE until its terms are read and recorded in `SOURCES.md`.
 - The website only displays `company.json`; it never calculates (except price / EPS typed in by a visitor).
 

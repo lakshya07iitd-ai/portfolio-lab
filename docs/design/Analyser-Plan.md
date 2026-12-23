@@ -109,7 +109,7 @@ They go into `config/flags.yaml` and are committed **before** the first run. The
 |---|---|---|---|
 | **0. Rights** | Record terms in SOURCES.md | NSE and BSE terms read and dated | Read both pages in a browser |
 | **1. Parser** | Folder of filings → facts table | The traps in section 2 have tests; bad files are quarantined | Download the filings (below) |
-| **2. Hand check** | Compare with annual reports | 3 companies match on 12 figures each | Look over the comparison |
+| **2. Hand check** | **Skipped by the owner on 23 Dec 2026** (section 9) | | |
 | **3. Metrics** | Section 4 | Worked examples calculated by hand pass; look-ahead test passes | |
 | **4. Flags** | Section 5 | `flags.yaml` committed before the first run | Approve the limits |
 | **5. Company page** | `pflab analyse SYMBOL` → `company.json` and an HTML page | 10 companies render, with every number traceable to a filing | Say what is unclear |
@@ -128,3 +128,14 @@ Step 8 matters: until it passes, flags are **things to look into**, not proof th
 2. **A website** is added. §10 puts "Dashboard" out of scope. The reason is that you now want one; it stays read-only and comes after the numbers are checked.
 
 Main risks: hand downloads become tedious at about 70 companies; older filings may use other formats; history before 2024 may be patchy.
+
+## 9. Checked so far, and what was skipped
+
+| Check | Status |
+|---|---|
+| Parser tests on invented files | Done, 27 tests |
+| Real filings: Shree Cement, India Glycols, Vikas Lifecare | Read; totals add up inside each file |
+| Real NBFC filing | Refused, as intended |
+| 3 companies against their annual reports | **Skipped** by the owner on 23 Dec 2026 |
+
+Until that last check is done, the company page says: "Figures are read from the company's filing and have not been compared with its annual report."

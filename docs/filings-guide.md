@@ -2,11 +2,9 @@
 
 The analyser reads result files (XBRL, ending in `.xml`) that you download yourself. Read NSE's terms of use first.
 
-## Start with 3 companies
+## What to download
 
-These are test companies from different sectors, not suggestions to buy: **SHREECEM**, **TCS**, **MARUTI**. Their numbers get compared with the annual reports.
-
-Get these 8 **consolidated** results for each, 24 files in all:
+For each company you want to look at, get these 8 **consolidated** results:
 
 | Results for the period ending | NSE page |
 |---|---|
@@ -32,7 +30,6 @@ uv run pflab facts SHREECEM
 
 The first command lists every file it refused and why. Files are copied to `$PFLAB_HOME/filings` and never go to Git.
 
-## Later: the other 7
+## Optional: checking the flags
 
-- HINDUNILVR, SUNPHARMA, NTPC, TATASTEEL and BHARTIARTL: the same 8 files each.
-- Two companies SEBI has acted against, to see whether the flags notice anything: Brightcom Group (its final order covers accounts for 2014-15 to 2019-20) and Gensol Engineering (2025 orders on alleged diversion of funds). Take the March results up to those dates.
+Two companies SEBI has acted against, to see whether the flags notice anything: Brightcom Group (its final order covers accounts for 2014-15 to 2019-20) and Gensol Engineering (2025 orders on alleged diversion of funds). Take the March results up to those dates.
