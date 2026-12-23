@@ -40,6 +40,17 @@ portfolio-lab is a personal research tool for an Indian retail investor (a stude
 - Official corporate actions and actual dividends. `actions.csv` rests mostly on search extracts of secondary sources (two rows are marked INFERRED); dividends are estimated as TRI minus the price index. No free official file was found that works without a browser session.
 - The official index methodology PDF on niftyindices.com timed out, so the weighting and rebalance timing are not matched to it.
 
+## In progress: company analyser (approved 23 Dec 2026)
+
+Plan: `docs/design/Analyser-Plan.md`; decision: `DECISIONS.md`. It moves ahead of the list below.
+- **Step 1 done:** `src/pflab/data/xbrl.py` reads hand-downloaded filings (`pflab import-filings`, `pflab facts`). Checked on 3 real non-financial filings; an NBFC file is refused as intended.
+- **Step 2 skipped** by the owner (23 Dec 2026): figures are not compared with annual reports, and the company page must say so (plan, section 9).
+- **Astra reviewed the parser and the ratios (23 Dec 2026).** Parser failures were reproduced and fixed; ratios and flags were revised (plan, sections 4, 5 and 10). Piotroski F and Beneish M are out for now.
+- Backtests must call `xbrl.asof(..., estimated=False)`.
+- **Next: step 3**, the ratios in plan section 4.
+- NSE's terms forbid automated collection: never automate filing downloads. Whether the existing price downloader (`pflab fetch`) may keep running is **the owner's open decision**; do not run it before then.
+- The website only displays `company.json`; it never calculates (except price / EPS typed in by a visitor).
+
 ## Next (agreed order)
 
 1. **Concentration report** (prices only, about 2 days): biggest holding, top-5 share, effective number of stocks (1/HHI), each stock's share of portfolio risk, correlation clusters, sector share, beta to Nifty, crash replay (Mar 2020, 2022). Test with sample portfolios in a small file; broker CSV upload comes later.
