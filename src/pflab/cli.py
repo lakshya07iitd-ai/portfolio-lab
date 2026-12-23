@@ -16,6 +16,11 @@ pflab analyse SYMBOL...     one page per company, and the company.json behind it
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from functools import cache
+from pathlib import Path
+
+AT_ONCE = 4  # downloads at a time
 
 
 def filings(a: argparse.Namespace) -> None:
@@ -39,6 +44,16 @@ def filings(a: argparse.Namespace) -> None:
         raise SystemExit(str(e.args[0])) from None
 
 
+@cache
+def _facts(path: Path, saved: float):
+    """The filings we hold, read once per run (`saved` is the file's time, so a new import is noticed)."""
+    import pandas as pd
+
+    from .data import xbrl
+
+    return xbrl.asof(xbrl.load_facts(path), pd.Timestamp.now().normalize())
+
+
 def own_filing(c) -> tuple[str | None, list[str]]:
     """What the company's own yearly filing adds, if we hold it: audit opinion, and how the figures compare."""
     import pandas as pd
@@ -51,10 +66,10 @@ def own_filing(c) -> tuple[str | None, list[str]]:
         h = log[(log.status == "ok") & (log.symbol == c.symbol) & (log.basis == "consolidated")]
         h = h[h.period_end == f"{c.years.index[-1]:%Y-%m-%d}"].opinion.dropna()
         opinion = h.iloc[-1] if len(h) else None
-    try:
-        facts = xbrl.asof(xbrl.load_facts(), pd.Timestamp.now().normalize())
-    except FileNotFoundError:
+    held = xbrl.STORE / "facts.parquet"
+    if not held.exists():
         return opinion, ["Yearly figures: not compared with a filing."]
+    facts = _facts(xbrl.STORE, held.stat().st_mtime)
     f = facts[(facts.symbol == c.symbol) & facts.period_end.isin(c.years.index)]
     if f.empty:
         return opinion, ["Yearly figures: not compared with a filing."]
@@ -68,15 +83,21 @@ def each(symbols: list[str], refresh: bool):
 
     if symbols == ["ALL"]:
         symbols = sorted({p.name.split("__")[0] for p in indianapi.STORE.glob("*__*.json")})
-    done = 0
-    for s in symbols:
+
+    def get(s: str):
         try:
-            c = indianapi.load(s, refresh)
+            return indianapi.load(s, refresh)
         except indianapi.Unusable as e:
-            print(f"\n{e}")
-            continue
-        done += 1
-        yield c
+            return e
+
+    done = 0
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        for c in pool.map(get, symbols):
+            if isinstance(c, indianapi.Unusable):
+                print(f"\n{c}")
+                continue
+            done += 1
+            yield c
     if not done:
         raise SystemExit(1)
 
@@ -120,23 +141,32 @@ def flags(symbols: list[str], refresh: bool) -> None:
 def analyse(symbols: list[str], refresh: bool) -> None:
     import json
 
+    from .analyser import rivals
     from .data import indianapi
     from .data.sources import ROOT
     from .report import company, website
 
     out = ROOT / "site"
     out.mkdir(parents=True, exist_ok=True)
-    for c in each(symbols, refresh):
+
+    def with_prices(c):
         try:
-            prices = indianapi.prices(c.symbol, refresh)
+            return c, indianapi.prices(c.symbol, refresh)
         except indianapi.Unusable as e:
             print(e)
-            prices = None
+            return c, None
+
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        ready = list(pool.map(with_prices, each(symbols, refresh)))
+    for c, prices in ready:
         data = company.document(c, *own_filing(c), prices)
         (out / f"{c.symbol}.json").write_text(json.dumps(data, indent=1, allow_nan=False), encoding="utf-8")
         print(f"{c.name}: {out / c.symbol}.html")
     n = website.build(out)
     print(f"\nWebsite with {n} companies: {out / 'index.html'}")
+    for what, missing in rivals.unwritten(sorted(p.stem for p in out.glob("*.json"))).items():
+        if missing:
+            print(f"Still to write by hand, {what}: {', '.join(missing)}")
 
 
 def find_rivals(symbol: str, wider: bool) -> None:

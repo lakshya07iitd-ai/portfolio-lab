@@ -190,7 +190,7 @@ def test_march_quarter_balances_are_used_only_when_both_ends_have_them():
 def test_statements_that_contradict_themselves_are_held_back(change, metric):
     data = answer([period("2026-03-31", **change), *THREE[1:]])
     assert get(data, metric).why == metrics.UNKNOWN
-    assert any("held back" in w for w in parse(data, "ABC").warnings)
+    assert any("left out" in w for w in parse(data, "ABC").warnings)
 
 
 def test_a_15_month_year_is_left_out():
@@ -325,3 +325,19 @@ def test_no_answer_from_the_service_is_reported_not_a_crash(tmp_path, monkeypatc
     monkeypatch.setattr(indianapi.requests, "get", fail)
     with pytest.raises(Unusable, match="did not answer"):
         indianapi.load("ABC", store=tmp_path)
+
+
+def test_companies_are_loaded_together_but_come_back_in_order(monkeypatch, capsys):
+    import time
+
+    from pflab import cli
+
+    def load(symbol, refresh):
+        time.sleep(0.05 if symbol == "AAA" else 0)
+        if symbol == "BAD":
+            raise indianapi.Unusable("BAD: no accounts")
+        return symbol
+
+    monkeypatch.setattr(indianapi, "load", load)
+    assert list(cli.each(["AAA", "BAD", "CCC"], False)) == ["AAA", "CCC"]
+    assert "BAD: no accounts" in capsys.readouterr().out

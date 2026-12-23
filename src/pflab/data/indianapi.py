@@ -75,6 +75,9 @@ class Company:
     peers: list[str] = field(default_factory=list)  # names the source gives as peers
 
 
+NO_PRICE_RATIOS = "P/E, P/B and EV / EBIT are left out."
+
+
 def _number(v) -> float:
     try:
         return float(str(v).replace(",", ""))
@@ -95,10 +98,10 @@ def _checked(period: dict, label: str, warnings: list[str]) -> dict[str, dict[st
         return abs(sum(sign * st.get(k, 0.0) for sign, k in signed)) > max(2.0, 0.002 * abs(st.get(size, 0.0)))
 
     if inc and off("TotalRevenue", inc, (1, "TotalRevenue"), (-1, "TotalOperatingExpense"), (-1, "OperatingIncome")):
-        warnings.append(f"{label}: revenue, costs and operating profit do not add up; profit figures held back")
+        warnings.append(f"The source's profit figures for the {label} do not add up, so they are left out.")
         inc = {}
     if bal and off("TotalAssets", bal, (1, "TotalAssets"), (-1, "TotalLiabilities"), (-1, "TotalEquity")):
-        warnings.append(f"{label}: the balance sheet does not balance; held back")
+        warnings.append(f"The source's balance sheet for the {label} does not balance, so it is left out.")
         bal = {}
     if cas and off(
         "CashfromOperatingActivities",
@@ -109,7 +112,7 @@ def _checked(period: dict, label: str, warnings: list[str]) -> dict[str, dict[st
         (1, "ForeignExchangeEffects"),
         (-1, "NetChangeinCash"),
     ):
-        warnings.append(f"{label}: the cash flows do not add up; held back")
+        warnings.append(f"The source's cash flow figures for the {label} do not add up, so they are left out.")
         cas = {}
     return {"INC": inc, "BAL": bal, "CAS": cas}
 
@@ -130,7 +133,9 @@ def _frame(periods: list[dict], kind: str, months: int, warnings: list[str]) -> 
             raise Unusable(f"two {kind.lower()} periods end on {end:%Y-%m-%d}")
         length = _statement(p, "INC").get("periodLength", months)
         if length != months:
-            warnings.append(f"{end:%b %Y}: covers {length:.0f} months, not {months}; left out")
+            warnings.append(
+                f"The accounts to {end:%b %Y} cover {length:.0f} months instead of {months}, so they are left out."
+            )
             continue
         if kind == "Interim":  # quarterly cash flows are year-to-date and never used
             p = p | {"stockFinancialMap": (p.get("stockFinancialMap") or {}) | {"CAS": []}}
@@ -180,11 +185,15 @@ def parse(data: dict, symbol: str) -> Company:
     shares = pd.concat([years.shares, quarters.shares]).sort_index(kind="stable").dropna()
     # share counts are rounded to 0.01 crore, so allow that on top of 5%
     if not (price > 0 and cap > 0 and len(shares) and abs(cap / price - shares.iloc[-1]) <= 0.05 * cap / price + 0.005):
-        warnings.append("market value does not match price x shares, as after a bonus issue; price ratios held back")
+        warnings.append(
+            "The market value does not match price times shares, as can happen after a bonus issue. " + NO_PRICE_RATIOS
+        )
         cap = float("nan")
     low, high = _number(quote.get("ylow")), _number(quote.get("yhigh"))
     if price < 0.8 * low or price > 1.2 * high:  # false when the range is missing
-        warnings.append("price is far outside its own 52-week range, as after a share split; price ratios held back")
+        warnings.append(
+            "The price is far outside its own 52-week range, as can happen after a split. " + NO_PRICE_RATIOS
+        )
         cap = float("nan")
     return Company(
         symbol=symbol,

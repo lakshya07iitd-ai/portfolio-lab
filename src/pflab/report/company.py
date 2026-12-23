@@ -56,18 +56,14 @@ def _clean(v: float) -> float | None:
 
 def document(c: Company, opinion: str | None, comparison: list[str], prices: pd.DataFrame | None = None) -> dict:
     r = metrics.ratios(c)
-    ratio = {
-        m: [
-            {"period": p if p == metrics.LATEST else f"{p:%Y-%m-%d}", "value": _clean(v), "why": w}
-            for p, v, w in r.loc[r.metric == m, ["period", "value", "why"]].itertuples(index=False)
-        ]
-        for m in metrics.METRICS
-    }
-    flags = rules.check(c, opinion)[["flag", "kind", "status", "evidence"]].to_dict("records")
+    ratio = {m: [] for m in metrics.METRICS}
+    for m, p, v, w in zip(r.metric, r.period, r.value, r.why, strict=True):
+        ratio[m].append({"period": p if p == metrics.LATEST else f"{p:%Y-%m-%d}", "value": _clean(v), "why": w})
+    flags = rules.check(c, opinion, r)[["flag", "kind", "status", "evidence"]].to_dict("records")
     history, change = None, {}
     if prices is not None:
         history = {
-            "dates": [f"{t:%Y-%m-%d}" for t in prices.index],
+            "dates": list(prices.index.strftime("%Y-%m-%d")),
             "close": [_clean(v) for v in prices.close],
             "average": [_clean(v) for v in prices.average],
         }

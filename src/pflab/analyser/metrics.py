@@ -65,36 +65,35 @@ def _growth(now: float, before: float, years: int = 1) -> tuple[float, str]:
     return 100 * ((now / before) ** (1 / years) - 1), ""
 
 
-def _year(y: pd.DataFrame, q: pd.DataFrame, end: pd.Timestamp) -> dict[str, tuple[float, str]]:
-    blank = pd.Series(float("nan"), index=y.columns)
+def _year(rows: dict, blank: tuple, q: pd.DataFrame, end: pd.Timestamp) -> dict[str, tuple[float, str]]:
+    """`rows` holds the yearly accounts by year end, as plain tuples: far faster to read than a table."""
 
-    def at(back: int) -> pd.Series:
-        day = end - back * YEAR + pd.offsets.MonthEnd(0)
-        return y.loc[day] if day in y.index else blank
+    def at(back: int) -> tuple:
+        return rows.get(end - back * YEAR + pd.offsets.MonthEnd(0), blank)
 
     now, prev = at(0), at(1)
-    three = pd.DataFrame([at(0), at(1), at(2)])
+    three = [now, prev, at(2)]
 
     def average(col: str) -> float:
         # the March quarter matches the filing better than the yearly page does; never mix the two in one average
         ends = [end, end - YEAR + pd.offsets.MonthEnd(0)]
         if col in ("receivables", "inventory") and all(d in q.index and pd.notna(q.at[d, col]) for d in ends):
             return q.loc[ends, col].mean()
-        return (now[col] + prev[col]) / 2
+        return (getattr(now, col) + getattr(prev, col)) / 2
 
     ebitda = now.ebit + now.depreciation
     net_debt = now.debt - now.cash
-    left = three.cfo - three.capex.abs() - three.interest_paid
+    left = [r.cfo - abs(r.capex) - r.interest_paid for r in three]
     capital = [r.equity_owners + r.equity_minority + r.debt for r in (now, prev)]
     cover = _div(now.ebit, now.interest_paid)
     if now.interest_paid == 0 and now.debt > 0:
         cover = float("nan"), UNKNOWN  # debt but no interest line
     return {
         "ROCE": _div(now.ebit, sum(capital) / 2, 100),
-        "Cash conversion, 3 years": _div(three.cfo.sum(skipna=False), three.profit.sum(skipna=False)),
+        "Cash conversion, 3 years": _div(sum(r.cfo for r in three), sum(r.profit for r in three)),
         "Interest cover (approx.)": cover,
         "Net debt / EBITDA": _div(net_debt, ebitda),
-        "Cash left after capex and interest": _value(left.iloc[0]),
+        "Cash left after capex and interest": _value(left[0]),
         "EBIT margin": _div(now.ebit, now.revenue, 100),
         "Revenue growth": _growth(now.revenue, prev.revenue),
         "Receivable days": _div(average("receivables"), now.revenue, 365),
@@ -105,7 +104,7 @@ def _year(y: pd.DataFrame, q: pd.DataFrame, end: pd.Timestamp) -> dict[str, tupl
         "ROE": _div(now.owners_profit, (now.equity_owners + prev.equity_owners) / 2, 100),
         "Debt / equity": _div(now.debt, now.equity_owners + now.equity_minority),
         "Net debt / EBITDA, less short-term investments": _div(net_debt - now.short_investments, ebitda),
-        "Cash left after capex and interest, 3 years": _value(left.sum(skipna=False)),
+        "Cash left after capex and interest, 3 years": _value(sum(left)),
         "Accrual gap": _div(now.profit - now.cfo, (now.assets + prev.assets) / 2, 100),
         "Inventory days, on sales": _div(average("inventory"), now.revenue, 365),
         "Current ratio": _div(now.current_assets, now.current_liabilities),
@@ -129,7 +128,10 @@ def last_twelve_months(c: Company) -> tuple[pd.Series, str]:
 
 def ratios(c: Company) -> pd.DataFrame:
     """Long table: metric, period (year end or "latest"), value, why (empty when there is a value)."""
-    rows = [(m, end, *v) for end in c.years.index for m, v in _year(c.years, c.quarters, end).items()]
+    years = list(c.years.itertuples(index=False))
+    by_end = dict(zip(c.years.index, years, strict=True))
+    blank = years[0]._make([float("nan")] * len(c.years.columns))
+    rows = [(m, end, *v) for end in c.years.index for m, v in _year(by_end, blank, c.quarters, end).items()]
     income, _ = last_twelve_months(c)
     sheets = pd.concat([c.years, c.quarters]).sort_index(kind="stable").dropna(subset=["debt", "cash", "equity_owners"])
     b = sheets.iloc[-1] if len(sheets) else pd.Series(float("nan"), index=c.years.columns)

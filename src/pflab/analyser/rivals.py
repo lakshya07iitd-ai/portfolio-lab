@@ -74,6 +74,14 @@ def _weak(d: dict) -> list[str]:
     return out[:4]
 
 
+def unwritten(symbols: list[str]) -> dict[str, list[str]]:
+    """What still has to be written by hand for these companies: an overview, and a place in rivals.toml."""
+    return {
+        "overview (about.toml)": [s for s in symbols if s not in ABOUT],
+        "rival group (rivals.toml)": [s for s in symbols if s not in GROUP and s not in MAP["alone"]],
+    }
+
+
 def add(docs: list[dict]) -> None:
     """Fill in "rivals", "moves", "about" and "weak" for every company."""
     by = {d["symbol"]: d for d in docs}
