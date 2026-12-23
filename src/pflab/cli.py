@@ -7,7 +7,8 @@ pflab import-filings FOLDER  read company results (XBRL files you downloaded) in
 pflab facts SYMBOL          show what the filings say about one company
 pflab ratios SYMBOL...      ratios for one or more companies (uses 1 indianapi.in credit per new company)
 pflab flags SYMBOL...       red flags for one or more companies (same data)
-pflab analyse SYMBOL...     one page per company, and the company.json behind it, in $PFLAB_HOME/site
+pflab analyse SYMBOL...     one page per company, and the company.json behind it, in $PFLAB_HOME/site;
+                            also rebuilds the website there (index.html) from every saved company
 """
 
 from __future__ import annotations
@@ -116,7 +117,7 @@ def analyse(symbols: list[str], refresh: bool) -> None:
     import json
 
     from .data.sources import ROOT
-    from .report import company
+    from .report import company, website
 
     out = ROOT / "site"
     out.mkdir(parents=True, exist_ok=True)
@@ -125,6 +126,8 @@ def analyse(symbols: list[str], refresh: bool) -> None:
         (out / f"{c.symbol}.json").write_text(json.dumps(data, indent=1, allow_nan=False), encoding="utf-8")
         (out / f"{c.symbol}.html").write_text(company.page(data), encoding="utf-8")
         print(f"{c.name}: {out / c.symbol}.html")
+    n = website.build(out)
+    print(f"\nWebsite with {n} companies: {out / 'index.html'}")
 
 
 def main(argv: list[str] | None = None) -> None:

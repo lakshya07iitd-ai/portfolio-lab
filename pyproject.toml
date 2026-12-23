@@ -41,3 +41,4 @@ ignore = ["E741", "B023"]
 "src/pflab/report/render.py" = ["E501"]  # markdown table strings
 "tests/test_data.py" = ["E501"]          # verbatim bhavcopy fixture rows
 "src/pflab/report/company.py" = ["E501"]  # page markup and styles
+"src/pflab/report/website.py" = ["E501"]  # page markup, styles and script

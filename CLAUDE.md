@@ -50,7 +50,8 @@ Plan: `docs/design/Analyser-Plan.md`; decision: `DECISIONS.md`. It moves ahead o
 - **Step 3 done:** `pflab ratios SYMBOL...` (`data/indianapi.py`, `analyser/metrics.py`). Source: indianapi.in, a snapshot for private use, **never for backtests**. The owner's key is a network secret in the cloud environment "portfolio-lab"; elsewhere set `INDIANAPI_KEY`. Each new company or `--refresh` costs one credit; saved copies are in `$PFLAB_HOME/indianapi`.
 - **Step 4 done:** `pflab flags SYMBOL...` (`analyser/flags.py`). Limits are in `analyser/flags.toml`, committed before the first run; results have been seen since, so change them only with a measured reason in `DECISIONS.md`.
 - **Step 5 done:** `pflab analyse SYMBOL...` (`report/company.py`) writes `SYMBOL.json` and `SYMBOL.html` to `$PFLAB_HOME/site`. The page draws only the JSON; keep it that way. Private: these files never go in Git.
-- **Next: step 6**, the private website: search, compare, and the owner's choice of look.
+- **Step 6 done:** `pflab analyse` also rebuilds `$PFLAB_HOME/site/index.html` (`report/website.py`): one file with search, company pages and compare, from every saved company JSON. No score or ranking, by design. Private until the data licence is settled.
+- **Next: step 7**, more of Nifty 100 (non-financials; about 1 API credit each). Step 8 (do the flags work?) needs history with filing dates, which this API lacks.
 - NSE's terms forbid automated collection: never automate filing downloads. Whether the existing price downloader (`pflab fetch`) may keep running is **the owner's open decision**; do not run it before then.
 - The website only displays `company.json`; it never calculates (except price / EPS typed in by a visitor).
 
