@@ -56,6 +56,7 @@ Most backtests ignore what an Indian retail investor actually pays: STT, stamp d
 | ✅ | **Indian costs & tax engine** | STT, stamp, exchange/SEBI fees, GST, DP charges; FIFO lots; dated STCG/LTCG rates (pre/post 23 Jul 2024); ₹1.25 L exemption; loss set-off |
 | ✅ | **Look-ahead protection** | A test feeds random junk into "future" data and fails if any past decision changes |
 | ✅ | **Data checks** | Rebuilds the Nifty100 Low Vol 30 index from raw NSE prices and compares it with the official Total Return Index |
+| 🚧 | **Company analyser** | Reads the results companies file with NSE into a checked facts table ([download guide](docs/filings-guide.md)). Metrics, red flags and the web page come next ([plan](docs/design/Analyser-Plan.md)) |
 | 🔜 | **Portfolio import** | Broker holdings and tradebook files (Zerodha first), CAS statements, CSV template |
 | 🔜 | **Portfolio health check** | Concentration, sectors, how much it falls with the market, fund overlap, a 2020-crash replay |
 | 🔜 | **Tax-aware holding report** | Days until each lot turns long-term, ₹ tax if sold today, unused exemption |
@@ -116,7 +117,7 @@ portfolio-lab/
 ├── src/pflab/
 │   ├── cli.py            # `pflab` command
 │   ├── backtest.py       # builds every portfolio and runs the checks
-│   ├── data/             # fetchers, bhavcopy parser, synthetic market
+│   ├── data/             # fetchers, bhavcopy and filings parsers, synthetic market
 │   ├── signals/          # universe, low-volatility selection, placebos
 │   ├── sim/              # simulation engine, costs, tax
 │   └── report/           # metrics, bootstrap, markdown + chart

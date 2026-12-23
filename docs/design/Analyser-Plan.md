@@ -1,6 +1,6 @@
-# Company analyser: build plan (proposal, 23 Dec 2026)
+# Company analyser: build plan (23 Dec 2026)
 
-**Status: proposal, not frozen.** It builds B1 and B2 of Final-Pipeline-v2.0 and asks for two changes to it (section 8).
+**Status: approved by the owner on 23 Dec 2026** (see `DECISIONS.md`). It builds B1 and B2 of Final-Pipeline-v2.0 and makes two changes to it (section 8).
 
 ## 1. What it does
 
@@ -32,6 +32,8 @@ There is no buy/sell call, target price or overall "score out of 10". The AI may
 | India Glycols, Apr to Jun 2025 | Profit and loss only: no balance sheet or cash flow | Debt and cash metrics come from the latest filing that has them, with its date shown |
 | Vikas Lifecare, Jul to Sep 2024 | The Apr to Sep column is dated Jul to Sep in the file's own period tag | Use the stated reporting period, not the tag; reject conflicts |
 | All three | Amounts are in full rupees although the label says "crores" or "lakhs" | Never multiply by the label; check scale against EPS × shares |
+| Shree Cement | Its own filed ratios are 100 times too small (debt/equity 0.0007; its figures give 0.07) | Never use a filed ratio; always calculate |
+| Vikas Lifecare, Apr to Sep 2024 | EPS is +0.02 although the half year was a loss | Check EPS against profit / shares; mark it doubtful |
 | All three | No promoter pledge data | Needs the shareholding filing |
 
 ### Access problem to settle first
@@ -120,7 +122,7 @@ They go into `config/flags.yaml` and are committed **before** the first run. The
 
 Step 8 matters: until it passes, flags are **things to look into**, not proof that a stock will do badly.
 
-## 8. Changes this asks for to the frozen design
+## 8. Changes this makes to the frozen design
 
 1. **P/E, P/B, ROE, ROCE and growth** are added. §6.4 lists only red-flag measures. They are for display and never enter the backtest's decisions.
 2. **A website** is added. §10 puts "Dashboard" out of scope. The reason is that you now want one; it stays read-only and comes after the numbers are checked.
