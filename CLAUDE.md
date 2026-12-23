@@ -49,7 +49,8 @@ Plan: `docs/design/Analyser-Plan.md`; decision: `DECISIONS.md`. It moves ahead o
 - Backtests must call `xbrl.asof(..., estimated=False)`.
 - **Step 3 done:** `pflab ratios SYMBOL...` (`data/indianapi.py`, `analyser/metrics.py`). Source: indianapi.in, a snapshot for private use, **never for backtests**. The owner's key is a network secret in the cloud environment "portfolio-lab"; elsewhere set `INDIANAPI_KEY`. Each new company or `--refresh` costs one credit; saved copies are in `$PFLAB_HOME/indianapi`.
 - **Step 4 done:** `pflab flags SYMBOL...` (`analyser/flags.py`). Limits are in `analyser/flags.toml`, committed before the first run; results have been seen since, so change them only with a measured reason in `DECISIONS.md`.
-- **Next: step 5**, the company page: `company.json` and an HTML page.
+- **Step 5 done:** `pflab analyse SYMBOL...` (`report/company.py`) writes `SYMBOL.json` and `SYMBOL.html` to `$PFLAB_HOME/site`. The page draws only the JSON; keep it that way. Private: these files never go in Git.
+- **Next: step 6**, the private website: search, compare, and the owner's choice of look.
 - NSE's terms forbid automated collection: never automate filing downloads. Whether the existing price downloader (`pflab fetch`) may keep running is **the owner's open decision**; do not run it before then.
 - The website only displays `company.json`; it never calculates (except price / EPS typed in by a visitor).
 
@@ -78,6 +79,7 @@ uv run pytest -q
 uv run ruff check . && uv run ruff format --check .
 uv run pflab ratios TCS ITC
 uv run pflab flags TCS ITC
+uv run pflab analyse TCS ITC
 uv run pflab fetch
 uv run pflab backtest --real
 uv run pflab backtest --synthetic

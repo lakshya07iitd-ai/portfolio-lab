@@ -7,6 +7,7 @@ pflab import-filings FOLDER  read company results (XBRL files you downloaded) in
 pflab facts SYMBOL          show what the filings say about one company
 pflab ratios SYMBOL...      ratios for one or more companies (uses 1 indianapi.in credit per new company)
 pflab flags SYMBOL...       red flags for one or more companies (same data)
+pflab analyse SYMBOL...     one page per company, and the company.json behind it, in $PFLAB_HOME/site
 """
 
 from __future__ import annotations
@@ -35,35 +36,57 @@ def filings(a: argparse.Namespace) -> None:
         raise SystemExit(str(e.args[0])) from None
 
 
-def ratios(symbols: list[str], refresh: bool) -> None:
+def own_filing(c) -> tuple[str | None, list[str]]:
+    """What the company's own yearly filing adds, if we hold it: audit opinion, and how the figures compare."""
     import pandas as pd
 
-    from .analyser import metrics
     from .data import indianapi, xbrl
 
+    opinion, path = None, xbrl.STORE / "log.csv"
+    if path.exists():
+        log = pd.read_csv(path)
+        h = log[(log.status == "ok") & (log.symbol == c.symbol) & (log.basis == "consolidated")]
+        h = h[h.period_end == f"{c.years.index[-1]:%Y-%m-%d}"].opinion.dropna()
+        opinion = h.iloc[-1] if len(h) else None
     try:
         facts = xbrl.asof(xbrl.load_facts(), pd.Timestamp.now().normalize())
     except FileNotFoundError:
-        facts = pd.DataFrame(columns=xbrl.FACT_COLUMNS)
-    latest, failed = {}, []
+        return opinion, ["Yearly figures: not compared with a filing."]
+    f = facts[(facts.symbol == c.symbol) & facts.period_end.isin(c.years.index)]
+    if f.empty:
+        return opinion, ["Yearly figures: not compared with a filing."]
+    diffs = [f"Differs from the filing: {d}" for d in indianapi.against_filings(c, facts)]
+    return opinion, diffs or ["Yearly figures: match the filings we hold."]
+
+
+def each(symbols: list[str], refresh: bool):
+    """Load each company; one that cannot be used is reported and skipped. Exits if none is left."""
+    from .data import indianapi
+
+    done = 0
     for s in symbols:
         try:
             c = indianapi.load(s, refresh)
         except indianapi.Unusable as e:
-            failed.append(str(e))
             print(f"\n{e}")
             continue
+        done += 1
+        yield c
+    if not done:
+        raise SystemExit(1)
+
+
+def ratios(symbols: list[str], refresh: bool) -> None:
+    import pandas as pd
+
+    from .analyser import metrics
+
+    latest = {}
+    for c in each(symbols, refresh):
         print(f"\n{c.name} ({c.symbol}), {c.industry}. Price Rs {c.price:,.2f} on {c.price_date}")
         for headline in (True, False):
             print(metrics.table(c, headline).to_string())
-        held = facts[(facts.symbol == c.symbol) & facts.period_end.isin(c.years.index)]
-        diffs = indianapi.against_filings(c, facts) if len(held) else []
-        checked = "matches the filings we hold" if len(held) and not diffs else "not compared with a filing"
-        for n in [
-            *c.warnings,
-            *metrics.notes(c),
-            *([f"differs: {d}" for d in diffs] or [f"Yearly figures: {checked}."]),
-        ]:
+        for n in [*c.warnings, *metrics.notes(c), *own_filing(c)[1]]:
             print(f"  - {n}")
         t = metrics.table(c, True, years=1)
         latest[c.symbol] = t.iloc[:, 0].where(t.iloc[:, 0] != "", t.iloc[:, 1])
@@ -74,42 +97,34 @@ def ratios(symbols: list[str], refresh: bool) -> None:
         "\nMoney in Rs crore. n.m. = not meaningful. Debt includes leases. Interest cover uses interest paid in cash."
     )
     print("Cash left is before lease payments. A snapshot from indianapi.in, not advice, and not for backtests.")
-    if failed and not latest:
-        raise SystemExit(1)
 
 
 def flags(symbols: list[str], refresh: bool) -> None:
-    import pandas as pd
-
     from .analyser import flags as rules
-    from .data import indianapi, xbrl
 
-    log = xbrl.STORE / "log.csv"
-    held = pd.read_csv(log) if log.exists() else None
-    shown, failed = 0, []
-    for s in symbols:
-        try:
-            c = indianapi.load(s, refresh)
-        except indianapi.Unusable as e:
-            failed.append(str(e))
-            print(f"\n{e}")
-            continue
-        end, opinion = c.years.index[-1], None
-        if held is not None:
-            h = held[(held.status == "ok") & (held.symbol == c.symbol) & (held.basis == "consolidated")]
-            h = h[h.period_end == f"{end:%Y-%m-%d}"].opinion.dropna()
-            opinion = h.iloc[-1] if len(h) else None
-        t = rules.check(c, opinion)
-        print(f"\n{c.name} ({c.symbol}), {c.industry}. Accounts to {end:%b %Y}")
-        for r in t.itertuples():
+    for c in each(symbols, refresh):
+        print(f"\n{c.name} ({c.symbol}), {c.industry}. Accounts to {c.years.index[-1]:%b %Y}")
+        for r in rules.check(c, own_filing(c)[0]).itertuples():
             print(f"  {r.status:12}{r.flag:42}{r.evidence}")
-        shown += 1
     print(
         "\nLOOK / HIGH = look into it, not proof of trouble and not advice. The limits for cash conversion, accruals,"
     )
     print("days, cover and debt are untested. unknown = could not be checked, which is not the same as clear.")
-    if failed and not shown:
-        raise SystemExit(1)
+
+
+def analyse(symbols: list[str], refresh: bool) -> None:
+    import json
+
+    from .data.sources import ROOT
+    from .report import company
+
+    out = ROOT / "site"
+    out.mkdir(parents=True, exist_ok=True)
+    for c in each(symbols, refresh):
+        data = company.document(c, *own_filing(c))
+        (out / f"{c.symbol}.json").write_text(json.dumps(data, indent=1, allow_nan=False), encoding="utf-8")
+        (out / f"{c.symbol}.html").write_text(company.page(data), encoding="utf-8")
+        print(f"{c.name}: {out / c.symbol}.html")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -126,14 +141,18 @@ def main(argv: list[str] | None = None) -> None:
     fa.add_argument("symbol")
     fa.add_argument("--standalone", action="store_true", help="standalone instead of consolidated")
     fa.add_argument("--asof", metavar="YYYY-MM-DD", help="only what was public on this day")
-    for name, text in (("ratios", "profit, debt, cash and price ratios"), ("flags", "red flags")):
+    for name, text in (
+        ("ratios", "profit, debt, cash and price ratios"),
+        ("flags", "red flags"),
+        ("analyse", "a page"),
+    ):
         ra = sub.add_parser(name, help=f"{text} for named companies")
         ra.add_argument("symbols", nargs="+", metavar="SYMBOL")
         ra.add_argument("--refresh", action="store_true", help="fetch again instead of using the saved copy")
     a = ap.parse_args(argv)
 
-    if a.cmd in ("ratios", "flags"):
-        (ratios if a.cmd == "ratios" else flags)(a.symbols, a.refresh)
+    if a.cmd in ("ratios", "flags", "analyse"):
+        {"ratios": ratios, "flags": flags, "analyse": analyse}[a.cmd](a.symbols, a.refresh)
         return
 
     if a.cmd in ("import-filings", "facts"):
