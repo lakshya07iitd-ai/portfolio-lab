@@ -41,12 +41,18 @@ def _days_up(c: Company, column: str, rule: dict) -> tuple[str, str]:
     return RAISED if up else CLEAR, f"{days[0]:.0f} days; {usual:.0f} is usual for the 3 years before"
 
 
-def check(c: Company, opinion: str | None = None) -> pd.DataFrame:
-    """One row per flag. `opinion` is the auditor's statement in the company's own yearly filing, if held."""
+NO_INTEREST_DATA, NO_CASH_DATA = "interest or profit figures missing", "cash flow or profit figures missing"
+
+
+def check(c: Company, opinion: str | None = None, table: pd.DataFrame | None = None) -> pd.DataFrame:
+    """One row per flag. `opinion` is the auditor's statement in the company's own yearly filing, if held.
+
+    `table` is the result of ratios(c), for a caller that already has it.
+    """
     facts, watch = LIMITS["facts"], LIMITS["watch"]
     y, end = c.years, c.years.index[-1]
     now = y.loc[end]
-    r = ratios(c).set_index(["metric", "period"])
+    r = (ratios(c) if table is None else table).set_index(["metric", "period"])
     out: list[tuple] = []
 
     def add(flag: str, kind: str, status: str, evidence: str, trial: bool | None = None) -> None:
@@ -60,7 +66,12 @@ def check(c: Company, opinion: str | None = None) -> pd.DataFrame:
     cover, why, text = ratio("Interest cover (approx.)")
     no_interest = why == NOT_MEANINGFUL
     status = UNKNOWN if why and not no_interest else RAISED if cover < facts["cover_below"] else CLEAR
-    add("Profit does not cover interest", "fact", status, "no interest paid" if no_interest else f"cover {text}")
+    add(
+        "Profit does not cover interest",
+        "fact",
+        status,
+        "no interest paid" if no_interest else NO_INTEREST_DATA if why else f"cover {text}",
+    )
 
     equity = [now.equity_owners, now.equity_owners + now.equity_minority]
     status = UNKNOWN if pd.isna(equity).any() else RAISED if min(equity) <= facts["equity_at_or_below"] else CLEAR
@@ -68,7 +79,7 @@ def check(c: Company, opinion: str | None = None) -> pd.DataFrame:
         "Negative equity",
         "fact",
         status,
-        f"owners' equity Rs {equity[0]:,.0f} crore" if status != UNKNOWN else "missing",
+        f"owners' equity Rs {equity[0]:,.0f} crore" if status != UNKNOWN else "owners' equity missing",
     )
 
     n = facts["cash_drain_years"]
@@ -76,10 +87,15 @@ def check(c: Company, opinion: str | None = None) -> pd.DataFrame:
     last = y.reindex(ends)
     left = last.cfo - last.interest_paid
     if left.isna().any() or last.profit.isna().any():
-        add("Cash drain", "fact", UNKNOWN, "missing")
+        add("Cash drain", "fact", UNKNOWN, NO_CASH_DATA)
     else:
         drain = (left < 0).all() and last.profit.sum() > 0
-        add("Cash drain", "fact", RAISED if drain else CLEAR, "after interest: " + ", ".join(f"{v:,.0f}" for v in left))
+        add(
+            "Cash drain",
+            "fact",
+            RAISED if drain else CLEAR,
+            "operating cash after interest, Rs crore, latest year first: " + ", ".join(f"{v:,.0f}" for v in left),
+        )
 
     said = (opinion or "").strip().lower()
     status = CLEAR if said == "declaration of unmodified opinion" else RAISED if "impact of audit" in said else UNKNOWN
@@ -90,7 +106,7 @@ def check(c: Company, opinion: str | None = None) -> pd.DataFrame:
         UNKNOWN,
         "not in this data: check the annual report and news",
     )
-    add("Data problem", "fact", RAISED if c.warnings else CLEAR, "; ".join(c.warnings) or "the accounts add up")
+    add("Data problem", "fact", RAISED if c.warnings else CLEAR, " ".join(c.warnings) or "the accounts add up")
 
     # things to look into
     rule = watch["cash_conversion"]
@@ -100,7 +116,7 @@ def check(c: Company, opinion: str | None = None) -> pd.DataFrame:
         weak, evidence = EXEMPT, "too many loss years for this test"
     else:
         weak = UNKNOWN if why else RAISED if conversion < rule["below"] else CLEAR
-        evidence = f"{text} of profit became operating cash over 3 years"
+        evidence = NO_CASH_DATA if why else f"{text} of profit became operating cash over 3 years"
     add(
         "Weak cash conversion",
         "watch",
@@ -114,7 +130,7 @@ def check(c: Company, opinion: str | None = None) -> pd.DataFrame:
     if not why and accrual > watch["accrual_gap"]["above_percent"]:
         status = {RAISED: RAISED, UNKNOWN: UNKNOWN}.get(weak, CLEAR)
         text += " (above the limit, but counts only with weak cash conversion)" if status == CLEAR else ""
-    add("High accrual gap", "watch", status, text)
+    add("High accrual gap", "watch", status, NO_CASH_DATA if why else text)
 
     add("Receivable days up", "watch", *_days_up(c, "receivables", watch["receivable_days"]))
     add("Inventory days up", "watch", *_days_up(c, "inventory", watch["inventory_days"]))
@@ -126,7 +142,7 @@ def check(c: Company, opinion: str | None = None) -> pd.DataFrame:
             "Thin interest cover",
             "watch",
             CLEAR if no_interest else UNKNOWN,
-            "no interest paid" if no_interest else text,
+            "no interest paid" if no_interest else NO_INTEREST_DATA,
         )
     else:
         thin = facts["cover_below"] <= cover < rule["below"]
@@ -143,7 +159,7 @@ def check(c: Company, opinion: str | None = None) -> pd.DataFrame:
         add("High debt", "watch", HIGH if owes else CLEAR, "net debt with no EBITDA" if owes else "no net debt")
     else:
         status = UNKNOWN if why else HIGH if debt > rule["high_above"] else RAISED if debt > rule["above"] else CLEAR
-        add("High debt", "watch", status, f"net debt is {text} EBITDA")
+        add("High debt", "watch", status, "debt or profit figures missing" if why else f"net debt is {text} EBITDA")
     add("Pledged shares", "watch", UNKNOWN, "not in this data: see the shareholding filing")
     table = pd.DataFrame(out, columns=COLUMNS)
     if c.symbol in KNOWN["owns_a_lender"]:

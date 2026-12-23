@@ -3,37 +3,45 @@
 # A company sits in one group. Those left out have no close listed rival here (see [alone]).
 
 [groups]
-"IT services" = ["TCS", "INFY", "HCLTECH", "WIPRO", "TECHM", "LTM"]
-"Cement" = ["ULTRACEMCO", "AMBUJACEM", "SHREECEM", "DALBHARAT", "JKCEMENT"]
-"Medicines" = ["SUNPHARMA", "CIPLA", "DRREDDY", "ZYDUSLIFE", "TORNTPHARM", "DIVISLAB", "LUPIN"]
-"Hospitals" = ["APOLLOHOSP", "MAXHEALTH", "FORTIS"]
+"IT services" = ["TCS", "INFY", "HCLTECH", "WIPRO", "TECHM", "LTM", "COFORGE"]
+"Cement" = ["ULTRACEMCO", "AMBUJACEM", "SHREECEM", "DALBHARAT", "JKCEMENT", "RAMCOCEM"]
+"Medicines" = ["SUNPHARMA", "CIPLA", "DRREDDY", "ZYDUSLIFE", "TORNTPHARM", "DIVISLAB", "LUPIN", "AUROPHARMA"]
+"Hospitals" = ["APOLLOHOSP", "MAXHEALTH", "FORTIS", "KIMS"]
 "Cars" = ["MARUTI", "HYUNDAI", "TMPV", "M&M"]
 "Two-wheelers" = ["BAJAJ-AUTO", "TVSMOTOR", "EICHERMOT", "HEROMOTOCO"]
 "Trucks and buses" = ["TMCV", "ASHOKLEY"]
 "Car parts" = ["BOSCHLTD", "MOTHERSON", "UNOMINDA"]
 "Steel" = ["TATASTEEL", "JSWSTEEL", "JINDALSTEL", "SAIL"]
 "Aluminium, zinc and other metals" = ["HINDALCO", "VAML", "VEDL", "HINDZINC", "NATIONALUM"]
-"Paints and adhesives" = ["ASIANPAINT", "BERGEPAINT", "PIDILITIND"]
-"Soap, shampoo and home care" = ["HINDUNILVR", "GODREJCP", "DABUR", "MARICO"]
+"Paints and adhesives" = ["ASIANPAINT", "BERGEPAINT", "PIDILITIND", "KANSAINER"]
+"Soap, shampoo and home care" = ["HINDUNILVR", "GODREJCP", "DABUR", "MARICO", "COLPAL"]
 "Packaged food and drinks" = ["NESTLEIND", "BRITANNIA", "TATACONSUM", "VBL"]
 "Cigarettes" = ["ITC", "GODFRYPHLP"]
-"Supermarkets and fashion stores" = ["DMART", "TRENT", "VMM"]
+"Supermarkets" = ["DMART", "VMM"]
+"Fashion stores and brands" = ["TRENT", "ABFRL", "ABLBL"]
+"Innerwear" = ["PAGEIND", "LUXIND"]
+"Air conditioners" = ["BLUESTARCO", "VOLTAS"]
+"Restaurants" = ["DEVYANI", "JUBLFOOD", "TRAVELFOOD"]
 "Jewellery" = ["TITAN", "KALYANKJIL", "SENCO"]
 "Telecom" = ["BHARTIARTL", "JPL", "IDEA"]
-"Power producers" = ["NTPC", "TATAPOWER", "ADANIPOWER", "ADANIGREEN", "JSWENERGY"]
+"Power producers" = ["NTPC", "TATAPOWER", "ADANIPOWER", "ADANIGREEN", "JSWENERGY", "NHPC"]
 "Power lines" = ["POWERGRID", "ADANIENSOL"]
-"Oil refining and fuel" = ["RELIANCE", "IOC", "BPCL", "HINDPETRO"]
+"Oil refining and fuel" = ["RELIANCE", "IOC", "BPCL", "HINDPETRO", "MRPL"]
 "Oil and gas production" = ["ONGC", "OIL"]
 "Natural gas" = ["GAIL", "PETRONET"]
 "Electrical equipment" = ["ABB", "SIEMENS", "CGPOWER", "POWERINDIA", "ENRIN"]
 "Cables and switches" = ["POLYCAB", "KEI", "HAVELLS"]
 "Engines" = ["CUMMINSIND", "KIRLOSENG"]
-"Defence and shipbuilding" = ["BEL", "HAL", "MAZDOCK", "COCHINSHIP"]
+"Defence and shipbuilding" = ["BEL", "HAL", "MAZDOCK", "COCHINSHIP", "GRSE"]
 "Ports" = ["ADANIPORTS", "JSWINFRA"]
-"Property" = ["DLF", "LODHA", "GODREJPROP"]
+"Property" = ["DLF", "LODHA", "GODREJPROP", "OBEROIRLTY"]
 "Food and grocery delivery" = ["ETERNAL", "SWIGGY"]
 
 [note]
+"Air conditioners" = "Havells (Lloyd) and LG also sell ACs. Both companies here also cool large buildings."
+"Innerwear" = "Jockey sells at higher prices than Lux, so compare margins loosely."
+"Restaurants" = "Travel Food Services works only in airports and on highways."
+"Supermarkets" = "Vishal Mega Mart sells more clothes than DMart."
 "Oil refining and fuel" = "Reliance also earns from Jio and shops, so it is only partly comparable."
 "Cars" = "M&M also sells tractors and owns a lender. Tata's figures include Jaguar Land Rover."
 "Cigarettes" = "ITC also sells food, paper and farm goods."

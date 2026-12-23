@@ -12,6 +12,8 @@ TVSMOTOR = "TVS Credit"             # tvsmotor.com, annual report 2025-26
 # Source: NSE Indices press releases, listed in github.com/marketcalls/india-index-pit-universe
 [split_up]
 text = "{}. Years before and after may cover different businesses, so be careful with growth, trends and 3-year figures."
+ABFRL = "Its Louis Philippe, Van Heusen and other Madura brands were split off in May 2025"  # adityabirla.com, "The ABFRL demerger"
+ABLBL = "Split from Aditya Birla Fashion in May 2025"
 ENRIN = "Split from Siemens in April 2025"
 HINDUNILVR = "Its ice-cream business was split off in December 2025"
 INDIAGLYCO = "Two of its businesses were split off in 2026"  # livemint.com, 2 Sep 2026

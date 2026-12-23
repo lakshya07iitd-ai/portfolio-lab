@@ -32,3 +32,9 @@ def test_rule(flags, last, word):
 
 def test_no_mark_without_enough_prices():
     assert mark([], None)["word"] == mark([], prices(110, 30))["word"] == "No mark"
+
+
+def test_says_so_when_many_checks_are_missing():
+    flags = [{"flag": f"F{i}", "status": "unknown", "evidence": ""} for i in range(5)]
+    assert "5 of 5 checks could not be done" in mark(flags, prices(120))["why"]
+    assert "could not be done" not in mark(flags[:3], prices(120))["why"]

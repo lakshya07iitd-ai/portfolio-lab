@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .flags import HIGH, RAISED
+from .flags import HIGH, RAISED, UNKNOWN
 
 BUY, HOLD, SELL, NONE = "Buy", "Hold", "Sell", "No mark"
+ALWAYS_UNKNOWN = 3  # audit opinion, auditor events and pledged shares are not in this source
 WEEKS = 40  # a 200-day average needs about 40 weeks of prices
 
 
@@ -32,4 +33,8 @@ def mark(flags: list[dict], prices: pd.DataFrame | None) -> dict:
     word = BUY if above and not raised else SELL if raised and not above else HOLD
     side = "above" if above else "below"
     count = "no red flag" if not raised else "1 red flag" if len(raised) == 1 else f"{len(raised)} red flags"
-    return {"word": word, "why": f"Price is {side} its 200-day average, with {count}."}
+    why = f"Price is {side} its 200-day average, with {count}."
+    missing = sum(f["status"] == UNKNOWN for f in flags)
+    if missing > ALWAYS_UNKNOWN:
+        why += f" But {missing} of {len(flags)} checks could not be done, so a problem may be hidden."
+    return {"word": word, "why": why}

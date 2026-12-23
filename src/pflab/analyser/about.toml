@@ -7,6 +7,16 @@
     "Orders follow spending on factories, data centres and rail. A slowdown there would show up quickly, and the share price already expects growth.",
     "Plants that run on its equipment tend to stay with it, because changing suppliers means stopping work.",
 ]
+"ABFRL" = [
+    "Runs Pantaloons stores and sells ethnic and designer clothes. Louis Philippe, Van Heusen and its other office-wear brands left in 2025.",
+    "It is still losing money. Pantaloons and the newer brands have to start paying for themselves.",
+    "Pantaloons is an easy stop for the whole family's clothes, and the designer labels sell for weddings.",
+]
+"ABLBL" = [
+    "Sells Louis Philippe, Van Heusen, Allen Solly and Peter England clothes. It was split from Aditya Birla Fashion in 2025.",
+    "The brands are old and well known, but younger buyers now have many new labels to pick from.",
+    "Many Indians buy one of these shirts for a first job or an interview.",
+]
 "ADANIENSOL" = [
     "Owns power transmission lines, supplies electricity in Mumbai and installs smart meters.",
     "New lines for solar and wind power give it plenty to build. Most of it is paid for with debt, so interest rates matter a lot.",
@@ -52,6 +62,11 @@
     "Birla Opus and other new entrants are spending heavily to win dealers. Holding its share without giving up margin is the test.",
     "Dealers and painters recommend it out of habit, and its range of shades is hard to match.",
 ]
+"AUROPHARMA" = [
+    "Makes generic medicines and the raw ingredients for them. The US and Europe are its biggest markets.",
+    "US prices for generics tend to fall, and a bad US inspection can hold up a factory. It is also moving into biosimilars, which are copies of biotech drugs.",
+    "Hospitals and patients need cheaper versions of costly medicines, including those for HIV.",
+]
 "BAJAJ-AUTO" = [
     "Makes Pulsar motorcycles, three-wheelers and Chetak electric scooters, and exports to many countries.",
     "Exports and electric models can grow. Its fast-growing lending arm brings credit risk that the bike business never had.",
@@ -71,6 +86,11 @@
     "Runs Airtel mobile, broadband and business networks in India, and mobile services in Africa.",
     "Higher tariffs would lift profit. New spectrum and network spending, and Jio's pricing, are the risks.",
     "People rarely change a number that works, and Airtel is known for a steady network.",
+]
+"BLUESTARCO" = [
+    "Makes room air conditioners and commercial fridges, and fits cooling systems in large buildings.",
+    "Sales jumped in the September 2026 quarter, but costlier materials cut into its margin. One cool summer can leave shops with unsold ACs.",
+    "Hotter summers sell more ACs, and shops and hospitals need cooling that someone will come and repair.",
 ]
 "BOSCHLTD" = [
     "Makes fuel-injection systems and other vehicle parts, and is controlled by Bosch of Germany.",
@@ -107,6 +127,16 @@
     "Navy and green-vessel orders can grow. Revenue is lumpy because each ship takes years.",
     "Few yards in India can take on large ships or repair them.",
 ]
+"COFORGE" = [
+    "Writes and runs software for banks, insurers, airlines and travel firms, mostly abroad.",
+    "AI tools can now do some of the coding it charges for. It has also bought other companies, which it still has to fit in.",
+    "Changing the firm that runs your main software is slow and risky, so clients tend to stay.",
+]
+"COLPAL" = [
+    "Makes Colgate toothpaste and toothbrushes, and sells Palmolive soap and body wash.",
+    "Most homes already buy toothpaste, so growth has to come from costlier products. Dabur and Patanjali sell herbal ones against it.",
+    "Colgate is a habit passed down in families, and almost every small shop stocks it.",
+]
 "CUMMINSIND" = [
     "Makes diesel and gas engines and generators, and is controlled by Cummins of the US.",
     "Data centres and backup power help. Cleaner power sources could shrink the generator market over time.",
@@ -121,6 +151,11 @@
     "Makes cement, mainly for the south, east and north-east of India.",
     "It is adding plants. Results hang on cement prices in those regions, where competition is heavy.",
     "Builders choose what is available nearby at a fair price.",
+]
+"DEVYANI" = [
+    "Runs KFC, Pizza Hut and Costa Coffee outlets in India, and KFC in Thailand and Nigeria.",
+    "It plans to merge with Sapphire Foods, the other big KFC and Pizza Hut operator here. The competition regulator approved this in October 2026; we found no word that it is complete.",
+    "KFC is an easy treat in malls and smaller cities, and delivery apps bring it home.",
 ]
 "DIVISLAB" = [
     "Makes active ingredients for medicines and does custom work for global drug companies.",
@@ -186,6 +221,11 @@
     "Makes viscose fibre and chemicals, started Birla Opus paints, and controls UltraTech Cement and Aditya Birla Capital.",
     "Paints are a costly fight with Asian Paints. The rest depends on cement and lending.",
     "Most people meet it through UltraTech cement or Birla Opus without knowing Grasim's name.",
+]
+"GRSE" = [
+    "Builds warships for the Navy and Coast Guard at its Kolkata yards. The government owns most of it.",
+    "It reportedly signed for five new Navy corvettes in November 2026, which is several years of work. Warships often run late, and it depends on one main buyer.",
+    "The Navy wants its ships built in India, and few yards can build them.",
 ]
 "HAL" = [
     "A government-owned maker of fighter jets, helicopters and engines for the armed forces.",
@@ -272,6 +312,11 @@
     "It is expanding into new regions. Paint, a newer business, faces strong rivals.",
     "White cement has few makers in India, and its putty is known to painters.",
 ]
+"JPL" = [
+    "Runs Jio, India's largest mobile network, and home broadband. Reliance controls it. It listed in October 2026.",
+    "Higher tariffs and home broadband can lift profit. It has a short record as a listed company.",
+    "It made mobile data cheap, and for many people it was their first internet connection.",
+]
 "JSWENERGY" = [
     "Produces power from coal, water, wind and solar, and is adding storage.",
     "It has bought and built quickly with debt. Finishing projects on time matters most.",
@@ -287,20 +332,30 @@
     "India's demand for steel is growing. Imports from China and iron ore costs squeeze margins.",
     "Car and appliance makers buy its coated steel, and quality has to be the same every time.",
 ]
-"JPL" = [
-    "Runs Jio, India's largest mobile network, and home broadband. Reliance controls it. It listed in October 2026.",
-    "Higher tariffs and home broadband can lift profit. It has a short record as a listed company.",
-    "It made mobile data cheap, and for many people it was their first internet connection.",
+"JUBLFOOD" = [
+    "Runs Domino's in India and nearby countries, Popeyes in India, and Domino's and Coffy in Turkey.",
+    "Its Dunkin' rights in India end on 31 December 2026. It is opening more Popeyes stores, which have to win buyers from KFC.",
+    "Domino's is quick, affordable for students and delivers in most cities.",
 ]
 "KALYANKJIL" = [
     "Runs Kalyan Jewellers stores in India and the Gulf, many through franchise partners.",
     "Franchise stores let it grow with less money. Sharp swings in the gold price can put off buyers.",
     "Weddings need gold, and families like fixed prices and hallmarked purity.",
 ]
+"KANSAINER" = [
+    "Makes house paint, and is a big supplier of paint to car makers. A Japanese paint company controls it.",
+    "New brands such as Birla Opus have made house paint a price fight. Its other half depends on how many cars get built.",
+    "Car makers are slow to change paint supplier, because the colour and finish must match every time.",
+]
 "KEI" = [
     "Makes power cables and house wires.",
     "Grid and housing spending helps. UltraTech and Adani have entered the cable business.",
     "Utilities approve suppliers slowly, so those already on the list keep getting orders.",
+]
+"KIMS" = [
+    "Runs hospitals in Telangana and Andhra Pradesh, and has moved into Karnataka and Maharashtra.",
+    "It is opening many beds at once, and new hospitals usually lose money until they fill.",
+    "It does complex surgery in smaller cities, so fewer patients have to travel to Hyderabad.",
 ]
 "KIRLOSENG" = [
     "Makes diesel engines, generators and farm pumps.",
@@ -326,6 +381,11 @@
     "Makes medicines for India and the US, with strength in asthma and tuberculosis drugs.",
     "US profit has leaned on a few products. Rivals can enter those at any time.",
     "Doctors know it well for chest and heart medicines.",
+]
+"LUXIND" = [
+    "Makes Lux Cozi, Lyra and other innerwear, mostly for buyers who watch the price.",
+    "Cotton yarn prices swing, and many local brands sell much the same thing.",
+    "It is cheap and easy to find in small-town markets.",
 ]
 "M&M" = [
     "Makes Scorpio, XUV and Thar SUVs, and is India's largest tractor maker.",
@@ -357,6 +417,11 @@
     "It grows by buying troubled suppliers. Weak car sales in Europe and tariffs hurt.",
     "Its parts are inside most car brands, though drivers never see the name.",
 ]
+"MRPL" = [
+    "Refines crude oil into petrol, diesel and jet fuel at Mangaluru. ONGC owns most of it.",
+    "Its profit follows the gap between crude and fuel prices, which it cannot control. It can go from a loss to a large profit in a few months.",
+    "Trucks, cars and planes still need its fuel, though electric vehicles may slowly cut that.",
+]
 "NATIONALUM" = [
     "A government-owned miner and maker of aluminium in Odisha.",
     "It is a low-cost producer, so it does well when metal prices are high and suffers when they fall.",
@@ -367,10 +432,20 @@
     "Coffee and cocoa costs hurt margins. City demand has been soft at times.",
     "Maggi came back after the 2015 ban, which shows how attached people are to it.",
 ]
+"NHPC" = [
+    "Runs hydro power plants for the government, many of them in the Himalayas, with some solar and wind.",
+    "The large Subansiri project is starting up one unit at a time after years of delay. Floods, landslides and protests can stop work on dams.",
+    "Hydro power can be switched on within minutes, which helps when solar stops at sunset.",
+]
 "NTPC" = [
     "India's largest power producer, owned by the government and mostly coal-fired.",
     "It is building solar, wind and nuclear. Coal still pays the bills, and new plants need heavy debt.",
     "About a quarter of India's electricity has come from it, so states cannot do without it.",
+]
+"OBEROIRLTY" = [
+    "Sells costly homes in Mumbai, and owns offices, malls and hotels there.",
+    "It depends heavily on one city, and higher interest rates can slow home sales.",
+    "Buyers pay more for a builder they trust to finish the job well.",
 ]
 "OIL" = [
     "A government-owned producer of oil and gas, mainly in Assam.",
@@ -381,6 +456,11 @@
     "India's largest oil and gas producer, owned by the government. It also controls HPCL.",
     "Its old fields are running down, so new wells have to replace them. Oil prices set profit.",
     "India needs local oil and gas, and ONGC supplies most of it.",
+]
+"PAGEIND" = [
+    "Makes and sells Jockey innerwear and casual clothes in India under licence, along with Speedo swimwear.",
+    "Costlier raw materials cut into its margin in the September 2026 quarter. It does not own the Jockey name, so it needs the licence to continue.",
+    "Jockey is a step up from local brands, and people tend to rebuy innerwear that fits.",
 ]
 "PETRONET" = [
     "Imports liquefied gas and turns it back into gas at Dahej and Kochi.",
@@ -406,6 +486,11 @@
     "Makes transformers, switchgear and grid systems, and is controlled by Hitachi of Japan.",
     "Grid orders are very strong. The share price already assumes much of that growth.",
     "Utilities prefer proven equipment, because a failure can black out a city.",
+]
+"RAMCOCEM" = [
+    "Makes cement in the south and east of India, and sells most of it there.",
+    "The south has more cement plants than it needs, which keeps prices low. UltraTech has bought its way into the region.",
+    "Cement costs too much to truck far, so builders buy from a nearby plant they trust.",
 ]
 "RELIANCE" = [
     "Refines oil, makes petrochemicals, and owns Jio and India's largest retail chain.",
@@ -492,6 +577,11 @@
     "It merged with JB Chemicals in 2026 after a costly purchase. The job now is to combine them and cut debt.",
     "Patients on long-term medicine seldom change a brand that works.",
 ]
+"TRAVELFOOD" = [
+    "Runs food outlets and lounges at Indian airports, and a few in Malaysia.",
+    "It depends on winning and renewing airport contracts, and on how many people fly.",
+    "Once past security, passengers have few other places to eat, and many bank cards include lounge visits.",
+]
 "TRENT" = [
     "Runs Zudio and Westside fashion stores, and is part of the Tata group.",
     "Growth has slowed from a very fast pace. Reliance and others are copying the Zudio idea.",
@@ -536,6 +626,11 @@
     "Runs Vishal Mega Mart stores that sell cheap clothes, groceries and home goods in smaller towns.",
     "There are many towns left to open in. Zudio, DMart and Reliance want the same shoppers.",
     "Families on a budget find clothes and groceries under one roof.",
+]
+"VOLTAS" = [
+    "Tata's air-conditioner company. It also sells fridges and washing machines with Beko, and fits cooling systems in large buildings.",
+    "LG, Blue Star and Lloyd want the same buyers, and a cool summer leaves unsold stock.",
+    "The Tata name and a wide spread of dealers help in small towns, where many homes are buying their first AC.",
 ]
 "WIPRO" = [
     "Provides IT services to clients in the US and Europe.",

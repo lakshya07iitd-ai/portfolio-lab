@@ -104,3 +104,8 @@ def test_no_prices_is_none_and_not_saved(tmp_path, monkeypatch):
 )
 def test_result_words(value, others, better, result):
     assert rivals._against(value, others, better)[1] == result
+
+
+def test_says_what_is_still_to_be_written_by_hand():
+    left = rivals.unwritten(["TITAN", "NEW1"])
+    assert list(left.values()) == [["NEW1"], ["NEW1"]]
