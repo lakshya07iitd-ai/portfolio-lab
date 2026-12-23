@@ -18,3 +18,5 @@ Each change to the frozen design answers the ten questions in `docs/design/Archi
 10. **Frozen parameter changed after seeing results?** No. Two scope lines change: §6.4 gains display metrics, and "Dashboard" in §10 is allowed as a read-only site.
 
 Test files may include one or two companies outside Nifty 100, only to check that the flags catch known problems. They never enter a backtest.
+
+**Revised the same day after the outside review.** Ratios and red-flag limits changed before any was calculated, so no result was seen first. Piotroski F and Beneish M (in frozen §6.4) are postponed: the filings lack the inputs. Reasons are in the plan, sections 4, 5 and 10.

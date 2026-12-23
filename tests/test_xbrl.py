@@ -1,5 +1,6 @@
 """Filings parser. All files here are invented; the traps are ones seen in real filings."""
 
+import re
 import zipfile
 
 import pandas as pd
@@ -22,7 +23,7 @@ CASH = dict(
     CashFlowsFromUsedInFinancingActivities=-20,
     IncreaseDecreaseInCashAndCashEquivalentsBeforeEffectOfExchangeRateChanges=10,
 )  # fmt: skip
-SHEET = dict(Assets=2000, EquityAndLiabilities=2000, Equity=1500, Inventories=100)
+SHEET = dict(Assets=2000, EquityAndLiabilities=2000, Equity=1500, Liabilities=500, Inventories=100)
 
 
 def column(ctx, start, end, crores, eps=90.0, said=None, **raw):
@@ -48,21 +49,30 @@ Q4 = ("2026-01-01", "2026-03-31")
 FY = ("2025-04-01", "2026-03-31")
 
 
-def make(*columns, head="", money="INR", **general):
+def make(*columns, head="", money="INR", tail="", entity="500001", **general):
     columns = columns or (column("OneD", *Q4, PNL), column("FourD", *FY, PNL | CASH), balance())
     general = {
         "Symbol": "DEMO", "ISIN": "INE000A01010", "NameOfTheCompany": "Demo Limited", "LevelOfRounding": "Crores",
         "DateOfStartOfFinancialYear": "2025-04-01", "DateOfBoardMeetingWhenFinancialResultsWereApproved": "2026-05-06",
     } | general  # fmt: skip
-    out = [head, '<x:xbrl xmlns:x="http://www.xbrl.org/2003/instance" xmlns:f="http://example.org/fin">']
+    out = [
+        head,
+        '<x:xbrl xmlns:x="http://www.xbrl.org/2003/instance" xmlns:f="http://www.sebi.gov.in/xbrl/2026-01-31/in-capmkt">',
+    ]
     out.append(f'<x:unit id="INR"><x:measure>iso4217:{money}</x:measure></x:unit>')
+    out.append('<x:unit id="PS"><x:divide><x:unitNumerator><x:measure>iso4217:INR</x:measure></x:unitNumerator>')
+    out.append("<x:unitDenominator><x:measure>x:shares</x:measure></x:unitDenominator></x:divide></x:unit>")
     for ctx, period, _ in columns:
-        out.append(f'<x:context id="{ctx}"><x:period>{period}</x:period></x:context>')
+        who = f"<x:entity><x:identifier>{entity}</x:identifier></x:entity>"
+        out.append(f'<x:context id="{ctx}">{who}<x:period>{period}</x:period></x:context>')
     for k, v in general.items():
         out.append(f'<f:{k} contextRef="OneD">{v}</f:{k}>')
     for ctx, _, facts in columns:
-        out += [f'<f:{k} contextRef="{ctx}">{v}</f:{k}>' for k, v in facts.items()]
-    return "".join([*out, "</x:xbrl>"]).encode()
+        for k, v in facts.items():
+            unit = "PS" if "PerShare" in k or k.startswith("FaceValue") else "INR"
+            unit = f' unitRef="{unit}"' if re.fullmatch(r"-?[\d.,]+", str(v)) else ""
+            out.append(f'<f:{k} contextRef="{ctx}"{unit}>{v}</f:{k}>')
+    return "".join([*out, tail, "</x:xbrl>"]).encode()
 
 
 def get(f, item, months):
@@ -75,7 +85,9 @@ def test_quarter_year_and_balance_sheet_are_separated():
     p = parse(make(), NAME)
     assert p.warnings == []
     f = p.facts
-    assert set(f.symbol) == {"DEMO"} and set(f.basis) == {"consolidated"} and f.audited.all()
+    assert (
+        set(f.symbol) == {"DEMO"} and set(f.basis) == {"consolidated"} and set(f.assurance) == {"audited", "not stated"}
+    )
     assert len(get(f, "revenue", 3)) == len(get(f, "revenue", 12)) == len(get(f, "assets", 0)) == 1
     assert get(f, "cfo", 3).empty and get(f, "cfo", 12).value.item() == 80 * CR
 
@@ -99,7 +111,7 @@ def test_stated_period_beats_a_wrong_tag():
         balance("2025-09-30"),
         DateOfBoardMeetingWhenFinancialResultsWereApproved="2025-10-22",
     )
-    p = parse(raw, "INDAS_1_1285679_23102025010704.xml")
+    p = parse(raw, "INDAS_113070_1285679_23102025010704.xml")
     assert get(p.facts, "cfo", 6).period_start.item() == pd.Timestamp("2025-04-01")
     assert any("period tag" in w for w in p.warnings)
 
@@ -175,6 +187,7 @@ def test_usable_only_from_the_day_after_filing():
 
 def test_missing_filing_date_uses_the_frozen_lag():
     p = parse(make(), "results.xml")
+    assert asof(p.facts, "2030-01-01", estimated=False).empty
     assert p.facts.public_from.iloc[0] == pd.Timestamp("2026-06-30") and p.facts.public_estimated.all()
 
 
@@ -210,3 +223,117 @@ def test_import_is_repeatable_reads_zip_and_reports_refusals(tmp_path):
     assert not (tmp_path / NAME).exists()
     t = table(facts, "demo")
     assert t.loc["revenue", "2026-03 12m"] == 1000 and t.loc["eps_basic", "2026-03 3m"] == 90
+
+
+# ------------------------------------------------------------------ failures found in the outside review, 23 Dec 2026
+
+Q = column("OneD", *Q4, PNL)
+NO_REVENUE = column("OneD", *Q4, {k: v for k, v in PNL.items() if k != "RevenueFromOperations"})
+AGAIN = """<x:context id="OneD"><x:period><x:startDate>2025-10-01</x:startDate>
+<x:endDate>2025-12-31</x:endDate></x:period></x:context>"""
+OTHER = """<x:context id="Z"><x:entity><x:identifier>999999</x:identifier></x:entity>
+<x:period><x:instant>2026-03-31</x:instant></x:period></x:context>"""
+REV = "RevenueFromOperations"
+
+
+@pytest.mark.parametrize(
+    "raw, why",
+    [
+        (make(Q, tail=AGAIN), "same id"),
+        (make(Q, tail=OTHER), "more than one company"),
+        (make(Q, tail='<f:NatureOfReport contextRef="ghost">Consolidated</f:NatureOfReport>'), "unknown context"),
+        (make(Q).replace(b"http://www.sebi.gov.in/xbrl/", b"http://example.org/"), "unknown format"),
+        (make(Q, DateOfBoardMeetingWhenFinancialResultsWereApproved="NaT"), "not a date"),
+        (make(column("OneD", *Q4, PNL, RevenueFromOperations="1,2")), "not a number"),
+        (make(Q).replace(b'unitRef="INR"', b'unitRef="bad"'), "rupees"),
+        (make(NO_REVENUE, tail=f'<f:{REV} contextRef="OneD"/>'), "revenue"),
+        (make(column("OneD", *Q4, {k: v for k, v in PNL.items() if k != "TaxExpense"})), "tax"),
+        (make(column("OneD", *Q4, PNL | {"ProfitOrLossAttributableToNonControllingInterests": 50})), "add up"),
+        (make(column("OneD", "2026-02-01", "2026-04-30", PNL)), "unusual period"),
+    ],
+)  # fmt: skip
+def test_review_cases_are_refused(raw, why):
+    with pytest.raises(Refused, match=why):
+        parse(raw, NAME)
+
+
+def test_small_company_labelled_crores_gets_no_crore_sized_tolerance():
+    tiny = {k: v / 1e5 for k, v in PNL.items()} | {"Income": 0.5}
+    with pytest.raises(Refused, match="add up"):
+        parse(make(column("OneD", *Q4, tiny)), NAME)
+
+
+def test_real_rounding_differences_are_accepted():
+    p = PNL | {"Income": 1020.01, "ProfitLossForPeriod": 90.01}
+    assert parse(make(column("OneD", *Q4, p | {"Expenses": 900.02})), NAME)
+
+
+def test_associates_shown_above_profit_before_tax():
+    top = {"ShareOfProfitLossOfAssociatesAndJointVenturesAccountedForUsingEquityMethod": -20, "ProfitBeforeTax": 100}
+    top |= {"ProfitLossForPeriod": 70, "ProfitOrLossAttributableToOwnersOfParent": 70}
+    assert parse(make(column("OneD", *Q4, PNL | top, eps=70)), NAME).warnings == []
+
+
+def test_eps_check_uses_zero_owner_profit_and_catches_tiny_wrong_signs():
+    zero = {"ProfitOrLossAttributableToOwnersOfParent": 0, "ProfitOrLossAttributableToNonControllingInterests": 90}
+    with pytest.raises(Refused, match="scale"):
+        parse(make(column("OneD", *Q4, PNL | zero, eps=90)), NAME)
+    small = PNL | {"PaidUpValueOfEquityShareCapital": 1e6}  # profit per share 0.0009
+    assert parse(make(column("OneD", *Q4, small, eps="-0.0009")), NAME).facts.doubtful.any()
+
+
+def test_eps_built_on_comprehensive_income_is_named():
+    p = PNL | {"ComprehensiveIncomeForThePeriodAttributableToOwnersOfParent": 200}
+    assert "comprehensive income" in parse(make(column("OneD", *Q4, p, eps=200)), NAME).warnings[0]
+
+
+def test_same_number_written_twice_is_not_a_conflict():
+    again = f'<f:{REV} contextRef="OneD" unitRef="INR">{1000 * CR:.2f}</f:{REV}>'
+    assert get(parse(make(Q, tail=again), NAME).facts, "revenue", 3).value.item() == 1000 * CR
+
+
+def test_doubtful_file_names_never_give_a_date():
+    for name in ("a_1234_02082026999999_copy_5678_09092026120000.xml", NAME.replace("075712", "997712")):
+        assert parse(make(), name).facts.public_estimated.all()
+    assert not parse(make(), NAME.replace(".xml", " (1).xml")).facts.public_estimated.any()
+
+
+def test_a_bank_in_the_name_of_an_industrial_company_is_fine():
+    assert parse(make(), "BANKNOTE_PAPER_" + NAME)
+
+
+def test_dated_copy_of_the_same_file_wins(tmp_path):
+    inbox, store = tmp_path / "in", tmp_path / "store"
+    inbox.mkdir()
+    (inbox / "copy.xml").write_bytes(make())
+    import_filings(inbox, store)
+    (inbox / NAME).write_bytes(make())
+    _, facts, log = import_filings(inbox, store)
+    assert not facts.public_estimated.any() and sorted(log.status) == ["duplicate", "ok"]
+
+
+def test_two_versions_without_an_order_are_both_refused(tmp_path):
+    for d, eps in (("a", 90.0), ("b", 90.5)):
+        (tmp_path / d).mkdir()
+        (tmp_path / d / NAME).write_bytes(make(column("OneD", *Q4, PNL, eps=eps)))
+    _, facts, log = import_filings(tmp_path, tmp_path / "store")
+    assert facts.empty and set(log.status) == {"refused"} and log.notes.str.contains("which is newer").all()
+
+
+def test_partial_refiling_never_borrows_from_the_old_one(tmp_path):
+    (tmp_path / NAME).write_bytes(make())
+    second = "INTEGRATED_FILING_INDAS_1600000_01082026100000_WEB.xml"
+    (tmp_path / second).write_bytes(make(Q))
+    _, facts, _ = import_filings(tmp_path, tmp_path / "store")
+    assert "assets" in set(asof(facts, "2026-07-31").item) and "assets" not in set(asof(facts, "2026-08-02").item)
+
+
+def test_upper_case_extension_is_read(tmp_path):
+    (tmp_path / NAME.replace(".xml", ".XML")).write_bytes(make())
+    assert not import_filings(tmp_path, tmp_path / "store")[1].empty
+
+
+def test_older_comparison_column_is_left_out_not_fatal():
+    old = column("PY", "2025-01-01", "2025-03-31", PNL)
+    p = parse(make(Q, old), NAME)
+    assert p.facts.period_end.nunique() == 1 and any("older" in w for w in p.warnings)

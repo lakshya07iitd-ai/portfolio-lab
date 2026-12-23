@@ -29,16 +29,17 @@ There is no buy/sell call, target price or overall "score out of 10". The AI may
 | Filing | Finding | What the parser must do |
 |---|---|---|
 | Shree Cement, year to Mar 2026 | Has profit and loss, balance sheet, cash flow, debt, receivables, inventory, auditor name | Enough for most metrics |
+| India Glycols, Apr to Jun 2025 | Its PDF adds joint-venture profit before tax; its XBRL adds it after | Accept both layouts, decided by the numbers |
 | India Glycols, Apr to Jun 2025 | Profit and loss only: no balance sheet or cash flow | Debt and cash metrics come from the latest filing that has them, with its date shown |
 | Vikas Lifecare, Jul to Sep 2024 | The Apr to Sep column is dated Jul to Sep in the file's own period tag | Use the stated reporting period, not the tag; reject conflicts |
 | All three | Amounts are in full rupees although the label says "crores" or "lakhs" | Never multiply by the label; check scale against EPS × shares |
-| Shree Cement | Its own filed ratios are 100 times too small (debt/equity 0.0007; its figures give 0.07) | Never use a filed ratio; always calculate |
-| Vikas Lifecare, Apr to Sep 2024 | EPS is +0.02 although the half year was a loss | Check EPS against profit / shares; mark it doubtful |
+| Shree Cement | Its own filed ratios are 100 times too small (debt/equity 0.0007 against 0.07; interest cover 0.2664 against 26.64) | Never use a filed ratio; always calculate |
+| Vikas Lifecare, Apr to Sep 2024 | EPS is +0.02 although the half year was a loss. Both EPS figures equal total comprehensive income / shares, not profit / shares | Check EPS against profit / shares; mark it doubtful |
 | All three | No promoter pledge data | Needs the shareholding filing |
 
 ### Access problem to settle first
 
-Search results say NSE's terms of use forbid automated collection and republishing without written permission. The page itself did not load, so **read it in a browser before anything is automated**. This also matters for the daily price downloader the project already has.
+NSE's terms of use forbid "any systematic or automated data collection activities (including scraping, data mining, data extraction and data harvesting)" and using site data for simulation (quoted from search extracts; the outside review also cites clauses 2, 8 and 9 on storing and copying). **Nothing from NSE is downloaded automatically for the analyser. The same terms may also cover the daily price downloader the project already has; the owner decides what to do with it.**
 
 So the plan starts with **files you download by hand** from the filings page. The importer reads a folder. If a licence or paid API comes later, only the fetch step changes.
 
@@ -55,72 +56,96 @@ filings folder ──► parse + check ──► facts table ──► metrics �
 
 New code: `data/xbrl.py`, `analyser/metrics.py`, `analyser/flags.py`, `report/company.py`, `config/flags.yaml`, all as named in Repo-Plan-v2.0.
 
-## 4. Metrics
+## 4. Ratios (revised after the outside review, 23 Dec 2026)
 
-Consolidated figures are used; standalone only when there are none, and labelled.
+Consolidated figures are used; standalone only when there are none, and labelled. The two are never mixed. Every ratio is calculated by our code from the company's results filing (XBRL); ratios printed in filings are never used.
 
-| Group | Metric | Formula |
-|---|---|---|
-| Profit | Revenue and profit growth | against the same quarter last year; 3-year yearly rate |
-| | EBITDA margin, net margin | EBITDA = profit before tax and exceptional items + finance cost + depreciation − other income |
-| Returns | ROE, ROCE | owners' profit / average owners' equity; EBIT / average (equity + debt) |
-| Debt | Debt/equity, net debt/EBITDA, interest cover | net debt = borrowings − cash and bank balances; cover = EBIT / finance cost |
-| Cash | 3-year operating cash flow / profit; free cash flow | sums over 3 years; operating cash flow − capital spending |
-| | Accruals / assets | (profit − operating cash flow) / average assets |
-| Working capital | Receivable days, inventory days | change against the 3-year median |
-| Valuation | P/E, P/B | price / last four quarters' EPS, adjusted for splits and bonuses; losses show "not meaningful" |
-| | P/E against its own history | percentile, only once enough history is loaded |
-| Ownership | Promoter holding, pledged % | latest filing and change |
-| Summary | Piotroski F, Beneish M | shown for information |
+**Conventions**
+- "Average" = opening and closing year-end. Without the opening balance the ratio is "unknown".
+- 12-month figures = last full year, or full year + this year so far − same months last year. Never by subtracting EPS.
+- Zero or negative denominators give "not meaningful", never a huge number.
+- Total profit is paired with cash flow and assets; owners' profit with ROE, P/E and P/B.
+- **EBIT\*** = profit before exceptional items and tax + finance cost − other income. The star means *approximate*: filings do not split other income into operating and non-operating.
+- Debt here = borrowings. **Lease debt is not in the filing**, so the page says "excludes leases" (for Shree Cement: 0.07 without leases, 0.08 with them).
 
-### Where each ratio's inputs come from
+### Ten headline numbers, in display order
 
-R = the company's results filing with NSE (XBRL). S = its shareholding filing. P = NSE daily closing price. Every ratio is calculated by our code; ratios printed in filings are never used.
-
-| Ratio | Calculation | Filing lines used | Source | Input ready? |
+| # | Ratio | Calculation | Data | Ready? |
 |---|---|---|---|---|
-| Revenue growth | this period / same period last year − 1 | RevenueFromOperations | R | Yes |
-| Profit growth | same, on owners' profit | ProfitOrLossAttributableToOwnersOfParent | R | Yes |
-| EBITDA | profit before exceptional items and tax + finance cost + depreciation − other income | ProfitBeforeExceptionalItemsAndTax, FinanceCosts, DepreciationDepletionAndAmortisationExpense, OtherIncome | R | Yes |
-| EBITDA margin, net margin | EBITDA / revenue; total profit / revenue | the above, ProfitLossForPeriod | R | Yes |
-| EBIT | EBITDA − depreciation | the above | R | Yes |
-| ROE | owners' profit / average owners' equity | EquityAttributableToOwnersOfParent | R, year-end | Yes |
-| ROCE | EBIT / average (total equity + borrowings) | Equity, BorrowingsNoncurrent, BorrowingsCurrent | R, year-end | Yes |
-| Debt/equity | borrowings / total equity | same | R, latest balance sheet | Yes |
-| Net debt/EBITDA | (borrowings − cash − bank balances) / last-12-month EBITDA | CashAndCashEquivalents, BankBalanceOtherThanCashAndCashEquivalents | R | Yes |
-| Interest cover | EBIT / finance cost | FinanceCosts | R | Yes |
-| Cash flow / profit | 3 years of operating cash flow / 3 years of total profit | CashFlowsFromUsedInOperatingActivities, ProfitLossForPeriod | R, full year | Yes |
-| Free cash flow | operating cash flow − purchases of fixed and intangible assets | PurchaseOfPropertyPlantAndEquipment…, PurchaseOfIntangibleAssets… | R, full year | Yes |
-| Accruals | (total profit − operating cash flow) / average assets | Assets | R, full year | Yes |
-| Receivable days | receivables / revenue × 365 | TradeReceivablesCurrent, TradeReceivablesNoncurrent | R, year-end | Yes |
-| Inventory days | inventory / cost of goods sold × 365 | Inventories, CostOfMaterialsConsumed, PurchasesOfStockInTrade, ChangesInInventories… | R, year-end | Yes |
-| P/E | price / last four quarters' EPS, adjusted for splits and bonuses | BasicEarningsLossPerShareFromContinuingAndDiscontinuedOperations | R + P + `actions.csv` | Yes, private use only |
-| P/B | price / (owners' equity / shares) | EquityAttributableToOwnersOfParent, PaidUpValueOfEquityShareCapital, FaceValueOfEquityShareCapital | R + P + `actions.csv` | Yes, private use only |
-| Piotroski F | the usual 9 yes/no tests | profit, cash flow, assets, borrowings, current assets and liabilities, share capital, gross margin, revenue | R, 3 year-ends | Yes |
-| Beneish M | the usual 8-part formula | receivables, revenue, gross margin, assets, depreciation, overheads, borrowings, cash flow | R, 2 year-ends | Yes; "overheads" = employee cost + other expenses, an approximation |
-| Promoter holding, pledged % | as filed | not opened yet | S | **No** |
-| Auditor name and opinion | as filed | AuditorsFirmName, DeclarationOfUnmodifiedOpinion… | R | **No:** seen in the file, but the parser does not read it yet |
-| Auditor resignation | event | company announcement | typed in by hand | **No** |
+| 1 | ROCE | EBIT* / average (total equity + debt) | R | Yes |
+| 2 | Cash conversion, 3 years | 3 years of operating cash flow / 3 years of total profit | R | Yes |
+| 3 | Finance-cost cover | EBIT* / finance cost | R | Yes |
+| 4 | Net debt / EBITDA | (debt − cash and cash equivalents) / EBITDA. Other bank deposits may be locked, so they are not deducted | R | Yes |
+| 5 | Cash left after capex, interest and leases | operating cash flow − purchases of fixed and intangible assets − interest paid − lease payments; yearly and 3-year sum | R | Yes; new lines added to the parser |
+| 6 | EV / EBIT | (market value + debt + minority interest − cash) / EBIT* | R + P | Private use only |
+| 7 | EBIT margin | EBIT* / revenue | R | Yes |
+| 8 | Revenue growth | against the same quarter last year; 3-year yearly rate | R | Yes |
+| 9 | Receivable days | 365 × average receivables / revenue | R | Yes |
+| 10 | P/E | price / last full year's EPS, or the last four quarters if the share count was stable | R + P + `actions.csv` | Private use only |
 
-"Ready" means the parser already collects the input. **No ratio is calculated yet;** that is step 3.
+R = results filing with NSE. P = NSE closing price.
 
-**Banks, NBFCs and insurers are excluded at first.** Debt, EBITDA and working capital mean something different for them. They show "not supported yet"; bank measures (NPA, NIM, capital ratio) would be a later module.
+### Supporting numbers
 
-## 5. Red-flag limits
+| Ratio | Calculation | Ready? |
+|---|---|---|
+| Profit growth | owners' profit; losses are shown in rupees, not as a percentage | Yes |
+| EBITDA margin | (EBIT* + depreciation) / revenue; the version including other income is shown beside it | Yes |
+| Net margin | total profit / revenue | Yes |
+| ROE | owners' profit / average owners' equity | Yes |
+| Debt/equity | debt / total equity | Yes |
+| Accrual gap | (total profit − operating cash flow) / average assets | Yes |
+| Inventory days | 365 × average inventory / **revenue**, labelled "on sales". Cost of sales is not in the filing | Yes |
+| Current ratio | current assets / current liabilities | Yes |
+| P/B | price / (owners' equity / shares) | Private use only |
+| P/E against its own history | percentile over 60 month-ends, at least 36 | Later: needs history |
+| Audit opinion, auditor name | as filed | Yes; now read by the parser |
+| Promoter holding, pledged and encumbered % | shareholding filing | **No:** not opened yet |
+| Payable days, lease debt, supplier finance, big customers, going concern | annual report notes | **No:** typed in by hand, later |
 
-They go into `config/flags.yaml` and are committed **before** the first run. These are starting proposals based on judgement, not tested results:
+**Removed for now:** Piotroski F and Beneish M. The filing has no gross profit, true overheads or share-issue cash, so we would publish a score that is not the real one.
 
-| Flag | Raise when |
+### Sectors
+
+| Sector | Look at | Careful with |
+|---|---|---|
+| IT services | margin, receivable days | inventory days are hidden |
+| FMCG | margin, inventory and payables | negative working capital is normal |
+| Power, infrastructure | debt by project | general debt limits do not fit projects being built |
+| Metals, cement | profit over a full cycle | a low P/E at peak profit is not cheap |
+| Pharma | inventory, R&D | stock built before a launch |
+| Retail, airlines | debt including leases | EBITDA looks better because rent sits below it |
+
+**Banks, NBFCs and insurers stay excluded.** They need their own measures (bad loans, provisions, capital, combined ratio).
+
+## 5. Red flags (revised)
+
+They go into `config/flags.yaml` and are committed **before** the first run. Two kinds, never mixed:
+
+**A. Facts.** Shown as they are.
+
+| Flag | When |
 |---|---|
-| Profit not becoming cash | 3-year operating cash flow / profit below 0.7 |
-| High accruals | above 10% of assets |
-| Receivable or inventory days jumping | more than 25% above the 3-year median |
-| Weak interest cover | below 2.5 |
-| High debt | net debt / EBITDA above 3, or EBITDA negative with net debt |
-| Pledged promoter shares | above 25% of promoter holding |
-| Auditor | resigned mid-term, or opinion modified |
-| Piotroski F | 3 or lower |
-| Beneish M | above −1.78 |
+| Profit does not cover finance cost | EBIT* / finance cost below 1 |
+| Negative equity | total or owners' equity at or below zero |
+| Cash drain | operating cash flow after interest is negative two years running although total profit is positive |
+| Modified audit opinion | the filing says so; a missing statement means unknown |
+| Auditor resigned early, loan default, going-concern doubt, covenant breach | confirmed disclosure, typed in with its date and source |
+| Data problem | the filing contradicts itself; the affected numbers are held back |
+
+**B. Things to look into.** The limits are **untested**. They are shown only on the private site, with that label, until step 8.
+
+| Flag | First limit | Now | Basis |
+|---|---|---|---|
+| Weak cash conversion | below 0.70 | below 0.80 over 3 years, with profit in at least 2; 0.70 is tested beside it | judgement |
+| High accrual gap | above 10% | shown, but raised only together with weak cash conversion | Indian research is mixed |
+| Receivable days up | 25% above the 3-year median | **and** at least 10 days more | judgement; stops small numbers raising alarms |
+| Inventory days up | 25% above the 3-year median | **and** at least 15 days more | judgement |
+| Thin cover | below 2.5 | below 1.5; 2.5 is tested beside it | RBI: non-IT services firms averaged 2.2 in 2025-26, so 2.5 would flag a whole sector's average |
+| High debt | above 3× | look into above 3×, high above 4× or with negative EBITDA; not for power projects | judgement |
+| Pledged shares | above 25% | show any pledge; look into 25% or more, or a rise of 5 points in a quarter | Indian research links pledging to higher risk; the levels are judgement |
+
+None of these limits is proven. A flag is never a buy or sell signal.
 
 ## 6. Website
 
@@ -164,9 +189,21 @@ Main risks: hand downloads become tedious at about 70 companies; older filings m
 
 | Check | Status |
 |---|---|
-| Parser tests on invented files | Done, 27 tests |
+| Parser tests on invented files | Done, 51 tests |
+| Outside review of the parser (Astra, 23 Dec 2026) | 21 new test cases failed on the old parser; all fixed |
+| Shree Cement, year to Mar 2026 | 21 of 21 figures match those Astra took from the annual report; the report itself was not opened by us |
 | Real filings: Shree Cement, India Glycols, Vikas Lifecare | Read; totals add up inside each file |
 | Real NBFC filing | Refused, as intended |
-| 3 companies against their annual reports | **Skipped** by the owner on 23 Dec 2026 |
+| The other companies against their annual reports | **Skipped** by the owner on 23 Dec 2026 |
 
 Until that last check is done, the company page says: "Figures are read from the company's filing and have not been compared with its annual report."
+
+## 10. Outside review: what was not taken up
+
+Kept for later, because no failure has been seen that needs it, or because the frozen design rules it out:
+
+- A full XBRL validator, and a stored history of every download, receipt and withdrawal. Files are few and added by hand.
+- Exact decimal storage. Ordinary numbers are exact to the rupee up to about Rs 900 lakh crore.
+- Refusing every date taken from a file name. The name is the only date we have; dates that are guessed are marked, and backtests must leave them out.
+- Two different companies using the same symbol. Not checked yet.
+- The full test design for red flags (outcomes, base rates, separate time periods). It is the starting point for step 8.
