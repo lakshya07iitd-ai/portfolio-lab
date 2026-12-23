@@ -73,6 +73,37 @@ Consolidated figures are used; standalone only when there are none, and labelled
 | Ownership | Promoter holding, pledged % | latest filing and change |
 | Summary | Piotroski F, Beneish M | shown for information |
 
+### Where each ratio's inputs come from
+
+R = the company's results filing with NSE (XBRL). S = its shareholding filing. P = NSE daily closing price. Every ratio is calculated by our code; ratios printed in filings are never used.
+
+| Ratio | Calculation | Filing lines used | Source | Input ready? |
+|---|---|---|---|---|
+| Revenue growth | this period / same period last year − 1 | RevenueFromOperations | R | Yes |
+| Profit growth | same, on owners' profit | ProfitOrLossAttributableToOwnersOfParent | R | Yes |
+| EBITDA | profit before exceptional items and tax + finance cost + depreciation − other income | ProfitBeforeExceptionalItemsAndTax, FinanceCosts, DepreciationDepletionAndAmortisationExpense, OtherIncome | R | Yes |
+| EBITDA margin, net margin | EBITDA / revenue; total profit / revenue | the above, ProfitLossForPeriod | R | Yes |
+| EBIT | EBITDA − depreciation | the above | R | Yes |
+| ROE | owners' profit / average owners' equity | EquityAttributableToOwnersOfParent | R, year-end | Yes |
+| ROCE | EBIT / average (total equity + borrowings) | Equity, BorrowingsNoncurrent, BorrowingsCurrent | R, year-end | Yes |
+| Debt/equity | borrowings / total equity | same | R, latest balance sheet | Yes |
+| Net debt/EBITDA | (borrowings − cash − bank balances) / last-12-month EBITDA | CashAndCashEquivalents, BankBalanceOtherThanCashAndCashEquivalents | R | Yes |
+| Interest cover | EBIT / finance cost | FinanceCosts | R | Yes |
+| Cash flow / profit | 3 years of operating cash flow / 3 years of total profit | CashFlowsFromUsedInOperatingActivities, ProfitLossForPeriod | R, full year | Yes |
+| Free cash flow | operating cash flow − purchases of fixed and intangible assets | PurchaseOfPropertyPlantAndEquipment…, PurchaseOfIntangibleAssets… | R, full year | Yes |
+| Accruals | (total profit − operating cash flow) / average assets | Assets | R, full year | Yes |
+| Receivable days | receivables / revenue × 365 | TradeReceivablesCurrent, TradeReceivablesNoncurrent | R, year-end | Yes |
+| Inventory days | inventory / cost of goods sold × 365 | Inventories, CostOfMaterialsConsumed, PurchasesOfStockInTrade, ChangesInInventories… | R, year-end | Yes |
+| P/E | price / last four quarters' EPS, adjusted for splits and bonuses | BasicEarningsLossPerShareFromContinuingAndDiscontinuedOperations | R + P + `actions.csv` | Yes, private use only |
+| P/B | price / (owners' equity / shares) | EquityAttributableToOwnersOfParent, PaidUpValueOfEquityShareCapital, FaceValueOfEquityShareCapital | R + P + `actions.csv` | Yes, private use only |
+| Piotroski F | the usual 9 yes/no tests | profit, cash flow, assets, borrowings, current assets and liabilities, share capital, gross margin, revenue | R, 3 year-ends | Yes |
+| Beneish M | the usual 8-part formula | receivables, revenue, gross margin, assets, depreciation, overheads, borrowings, cash flow | R, 2 year-ends | Yes; "overheads" = employee cost + other expenses, an approximation |
+| Promoter holding, pledged % | as filed | not opened yet | S | **No** |
+| Auditor name and opinion | as filed | AuditorsFirmName, DeclarationOfUnmodifiedOpinion… | R | **No:** seen in the file, but the parser does not read it yet |
+| Auditor resignation | event | company announcement | typed in by hand | **No** |
+
+"Ready" means the parser already collects the input. **No ratio is calculated yet;** that is step 3.
+
 **Banks, NBFCs and insurers are excluded at first.** Debt, EBITDA and working capital mean something different for them. They show "not supported yet"; bank measures (NPA, NIM, capital ratio) would be a later module.
 
 ## 5. Red-flag limits
