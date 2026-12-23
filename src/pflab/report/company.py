@@ -15,7 +15,7 @@ from ..analyser import metrics
 from ..analyser.mark import BUY, SELL, mark
 from ..data.indianapi import Company
 
-SCHEMA = 3
+SCHEMA = 4
 MEANING = {
     "ROCE": "Operating profit earned on each Rs 100 of money used in the business, from owners and lenders",
     "Cash conversion, 3 years": "How much of the reported profit arrived as cash. Near or above 1 is reassuring",
@@ -96,6 +96,7 @@ def document(c: Company, opinion: str | None, comparison: list[str], prices: pd.
         ],
         "flags": flags,
         "prices": history,
+        "clues": {"text": c.description, "peers": c.peers},
         "price_change": change,
         "mark": mark(flags, prices),
         "context": [*c.warnings, *metrics.context(c)],

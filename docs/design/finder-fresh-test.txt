@@ -1,0 +1,2 @@
+# Fresh test of finder.py: rivals expected before these companies were fetched (null = none saved)
+{"COFORGE":"IT services","AUROPHARMA":"Medicines","RAMCOCEM":"Cement","COLPAL":"Soap, shampoo and home care","NHPC":"Power producers","KANSAINER":"Paints and adhesives","ABFRL":"Supermarkets and fashion stores","KIMS":"Hospitals","MRPL":"Oil refining and fuel","GRSE":"Defence and shipbuilding","OBEROIRLTY":"Property","BLUESTARCO":"Cables and switches","JUBLFOOD":null,"PAGEIND":null}

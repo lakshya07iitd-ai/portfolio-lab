@@ -71,6 +71,8 @@ class Company:
     quarters: pd.DataFrame  # one row per quarter end
     warnings: list[str] = field(default_factory=list)
     fetched: str = ""  # day the response was saved
+    description: str = ""
+    peers: list[str] = field(default_factory=list)  # names the source gives as peers
 
 
 def _number(v) -> float:
@@ -195,6 +197,8 @@ def parse(data: dict, symbol: str) -> Company:
         years=years,
         quarters=quarters,
         warnings=warnings,
+        description=profile.get("companyDescription") or "",
+        peers=[p["companyName"] for p in profile.get("peerCompanyList") or [] if p.get("companyName")],
     )
 
 
