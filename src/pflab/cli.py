@@ -5,6 +5,7 @@ pflab backtest --synthetic  offline dry run on invented data
 pflab backtest --real       full backtest on cached real data
 pflab import-filings FOLDER  read company results (XBRL files you downloaded) into the facts table
 pflab facts SYMBOL          show what the filings say about one company
+pflab ratios SYMBOL...      ratios for one or more companies (uses 1 indianapi.in credit per new company)
 """
 
 from __future__ import annotations
@@ -33,6 +34,49 @@ def filings(a: argparse.Namespace) -> None:
         raise SystemExit(str(e.args[0])) from None
 
 
+def ratios(symbols: list[str], refresh: bool) -> None:
+    import pandas as pd
+
+    from .analyser import metrics
+    from .data import indianapi, xbrl
+
+    try:
+        facts = xbrl.asof(xbrl.load_facts(), pd.Timestamp.now().normalize())
+    except FileNotFoundError:
+        facts = pd.DataFrame(columns=xbrl.FACT_COLUMNS)
+    latest, failed = {}, []
+    for s in symbols:
+        try:
+            c = indianapi.load(s, refresh)
+        except indianapi.Unusable as e:
+            failed.append(str(e))
+            print(f"\n{e}")
+            continue
+        print(f"\n{c.name} ({c.symbol}), {c.industry}. Price Rs {c.price:,.2f} on {c.price_date}")
+        for headline in (True, False):
+            print(metrics.table(c, headline).to_string())
+        held = facts[(facts.symbol == c.symbol) & facts.period_end.isin(c.years.index)]
+        diffs = indianapi.against_filings(c, facts) if len(held) else []
+        checked = "matches the filings we hold" if len(held) and not diffs else "not compared with a filing"
+        for n in [
+            *c.warnings,
+            *metrics.notes(c),
+            *([f"differs: {d}" for d in diffs] or [f"Yearly figures: {checked}."]),
+        ]:
+            print(f"  - {n}")
+        t = metrics.table(c, True, years=1)
+        latest[c.symbol] = t.iloc[:, 0].where(t.iloc[:, 0] != "", t.iloc[:, 1])
+    if len(latest) > 1:
+        print("\nSide by side: last full year; price ratios are the latest")
+        print(pd.DataFrame(latest).T.to_string())
+    print(
+        "\nMoney in Rs crore. n.m. = not meaningful. Debt includes leases. Interest cover uses interest paid in cash."
+    )
+    print("Cash left is before lease payments. A snapshot from indianapi.in, not advice, and not for backtests.")
+    if failed and not latest:
+        raise SystemExit(1)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="pflab", description="Indian portfolio research lab")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -47,7 +91,14 @@ def main(argv: list[str] | None = None) -> None:
     fa.add_argument("symbol")
     fa.add_argument("--standalone", action="store_true", help="standalone instead of consolidated")
     fa.add_argument("--asof", metavar="YYYY-MM-DD", help="only what was public on this day")
+    ra = sub.add_parser("ratios", help="profit, debt, cash and price ratios for named companies")
+    ra.add_argument("symbols", nargs="+", metavar="SYMBOL")
+    ra.add_argument("--refresh", action="store_true", help="fetch again instead of using the saved copy")
     a = ap.parse_args(argv)
+
+    if a.cmd == "ratios":
+        ratios(a.symbols, a.refresh)
+        return
 
     if a.cmd in ("import-filings", "facts"):
         filings(a)

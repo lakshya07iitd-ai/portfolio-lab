@@ -24,6 +24,17 @@ There is no buy/sell call, target price or overall "score out of 10". The AI may
 | CMIE Prowess (IIT Delhi) | Long clean history | Research only, if the library's terms allow. Never on a website |
 | Screener.in, Yahoo, Moneycontrol | | Not used as a source. Fine for a quick manual comparison |
 
+**Added 23 Dec 2026: indianapi.in** (free key, no broker account) is now the working source for private use; filings check it. `pflab ratios SYMBOL...` uses it.
+
+| Company, period | Lines that match its filing | Differences |
+|---|---|---|
+| Shree Cement, quarter to Mar 2026 | 20 of 20 | |
+| Shree Cement, year to Mar 2026 | 18 of 20 | receivables 7% and inventory 10% higher in the yearly page |
+| India Glycols, quarter to Jun 2025 | 5 of 7 | joint-venture profit counted before tax; EPS restated for a later split |
+| Vikas Lifecare, half year to Sep 2024 | 8 of 13 | small cash-flow gaps; payables far apart; no quarterly profit data at all |
+
+Limits: it does not say where its data comes from or whether it is licensed; it has no usable filing dates, so it is **never** used in a backtest; its ready-made ratios are ignored (its P/E was out of date for several companies).
+
 ### What three real filings showed (opened 23 Dec 2026)
 
 | Filing | Finding | What the parser must do |
@@ -84,6 +95,16 @@ Consolidated figures are used; standalone only when there are none, and labelled
 | 10 | P/E | price / last full year's EPS, or the last four quarters if the share count was stable | R + P + `actions.csv` | Private use only |
 
 R = results filing with NSE. P = NSE closing price.
+
+**With indianapi.in (`pflab ratios`) five things differ from the table above:**
+
+- **Finance cost** is not given separately, so cover uses interest paid in cash and is labelled approximate.
+- **EBIT\*** = operating profit + one-off costs. For Shree Cement it is 1.8% above the filing.
+- **Debt includes leases.** Lease *payments* are not given, so "cash left" is before them.
+- **Receivables and inventory** come from the March quarter when both ends of the average have it; the yearly page uses a wider definition.
+- **Total profit** = owners' profit + minority share. The source's own "after tax" line leaves out joint ventures (NTPC). Its "Revenue" line leaves out part of NTPC's sales, so "TotalRevenue" is used.
+
+Price ratios use the last four quarters when all four are there, otherwise the last full year, and say which. Net debt / EBITDA is also shown less short-term investments, because Shree Cement and others hold large liquid funds.
 
 ### Supporting numbers
 
@@ -166,7 +187,7 @@ None of these limits is proven. A flag is never a buy or sell signal.
 | **0. Rights** | Record terms in SOURCES.md | NSE and BSE terms read and dated | Read both pages in a browser |
 | **1. Parser** | Folder of filings → facts table | The traps in section 2 have tests; bad files are quarantined | Download the filings (below) |
 | **2. Hand check** | **Skipped by the owner on 23 Dec 2026** (section 9) | | |
-| **3. Metrics** | Section 4 | Worked examples calculated by hand pass; look-ahead test passes | |
+| **3. Metrics: done 23 Dec 2026** | Section 4 | Worked examples calculated by hand pass; look-ahead test passes | |
 | **4. Flags** | Section 5 | `flags.yaml` committed before the first run | Approve the limits |
 | **5. Company page** | `pflab analyse SYMBOL` → `company.json` and an HTML page | 10 companies render, with every number traceable to a filing | Say what is unclear |
 | **6. Private website** | Search, company and compare pages | Reads only `company.json` | Pick the look |

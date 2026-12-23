@@ -1,0 +1,239 @@
+"""Company accounts and latest price from indianapi.in (owner's free key, private use).
+
+A snapshot of today, not history as it was known: the response has no usable filing dates, and per-share
+figures are restated for later splits. Backtests must never use it. Money is in Rs crore.
+
+The key is sent from $INDIANAPI_KEY. In the cloud environment the network proxy adds it instead.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+from .sources import ROOT
+
+URL = "https://stock.indianapi.in/stock"
+STORE = ROOT / "indianapi"
+
+LENDER = re.compile(r"bank|insur|financ|capital markets|invest", re.I)
+
+# our name: (statement, their name). "Revenue" and "NetIncomeAfterTaxes" are avoided on purpose: for NTPC the
+# first leaves out part of the sales and the second leaves out joint-venture profit.
+FIELDS = {
+    "revenue": ("INC", "TotalRevenue"),
+    "operating_income": ("INC", "OperatingIncome"),
+    "one_offs": ("INC", "UnusualExpense(Income)"),
+    "owners_profit": ("INC", "IncomeAvailabletoComExclExtraOrd"),
+    "minority_share": ("INC", "MinorityInterest"),
+    "depreciation": ("INC", "Depreciation/Amortization"),
+    "assets": ("BAL", "TotalAssets"),
+    "equity_owners": ("BAL", "TotalEquity"),
+    "equity_minority": ("BAL", "MinorityInterest"),
+    "debt": ("BAL", "TotalDebt"),
+    "cash": ("BAL", "Cash"),
+    "cash_equivalents": ("BAL", "CashEquivalents"),
+    "short_investments": ("BAL", "ShortTermInvestments"),
+    "receivables": ("BAL", "AccountsReceivable-TradeNet"),
+    "inventory": ("BAL", "TotalInventory"),
+    "current_assets": ("BAL", "TotalCurrentAssets"),
+    "current_liabilities": ("BAL", "TotalCurrentLiabilities"),
+    "shares": ("BAL", "TotalCommonSharesOutstanding"),
+    "cfo": ("CAS", "CashfromOperatingActivities"),
+    "capex": ("CAS", "CapitalExpenditures"),
+    "interest_paid": ("CAS", "CashInterestPaid"),
+}
+# the source drops empty lines, so these being absent means "none reported", not "unknown"
+ZERO_IF_ABSENT = ("one_offs", "minority_share", "equity_minority", "short_investments")
+COLUMNS = [*FIELDS, "ebit", "profit"]
+
+
+class Unusable(ValueError):
+    """The response cannot be used for this company; the message says why."""
+
+
+@dataclass
+class Company:
+    symbol: str
+    name: str
+    industry: str
+    isin: str
+    price: float
+    market_cap: float
+    price_date: str
+    years: pd.DataFrame  # one row per financial year end
+    quarters: pd.DataFrame  # one row per quarter end
+    warnings: list[str] = field(default_factory=list)
+
+
+def _number(v) -> float:
+    try:
+        return float(str(v).replace(",", ""))
+    except ValueError:
+        return float("nan")
+
+
+def _statement(period: dict, name: str) -> dict[str, float]:
+    rows = (period.get("stockFinancialMap") or {}).get(name) or []
+    return {r["key"]: _number(r["value"]) for r in rows}
+
+
+def _checked(period: dict, label: str, warnings: list[str]) -> dict[str, dict[str, float]]:
+    """The three statements; one that contradicts itself is held back, with a warning."""
+    inc, bal, cas = (_statement(period, s) for s in ("INC", "BAL", "CAS"))
+
+    def off(size: str, st: dict, *signed: tuple[int, str]) -> bool:
+        return abs(sum(sign * st.get(k, 0.0) for sign, k in signed)) > max(2.0, 0.002 * abs(st.get(size, 0.0)))
+
+    if inc and off("TotalRevenue", inc, (1, "TotalRevenue"), (-1, "TotalOperatingExpense"), (-1, "OperatingIncome")):
+        warnings.append(f"{label}: revenue, costs and operating profit do not add up; profit figures held back")
+        inc = {}
+    if bal and off("TotalAssets", bal, (1, "TotalAssets"), (-1, "TotalLiabilities"), (-1, "TotalEquity")):
+        warnings.append(f"{label}: the balance sheet does not balance; held back")
+        bal = {}
+    if cas and off(
+        "CashfromOperatingActivities",
+        cas,
+        (1, "CashfromOperatingActivities"),
+        (1, "CashfromInvestingActivities"),
+        (1, "CashfromFinancingActivities"),
+        (1, "ForeignExchangeEffects"),
+        (-1, "NetChangeinCash"),
+    ):
+        warnings.append(f"{label}: the cash flows do not add up; held back")
+        cas = {}
+    return {"INC": inc, "BAL": bal, "CAS": cas}
+
+
+def _frame(periods: list[dict], kind: str, months: int, warnings: list[str]) -> pd.DataFrame:
+    rows = {}
+    for p in periods:
+        if p.get("Type") != kind:
+            continue
+        end = pd.Timestamp(p["EndDate"])
+        if end in rows:
+            raise Unusable(f"two {kind.lower()} periods end on {end:%Y-%m-%d}")
+        length = _statement(p, "INC").get("periodLength", months)
+        if length != months:
+            warnings.append(f"{end:%b %Y}: covers {length:.0f} months, not {months}; left out")
+            continue
+        if kind == "Interim":  # quarterly cash flows are year-to-date and never used
+            p = p | {"stockFinancialMap": (p.get("stockFinancialMap") or {}) | {"CAS": []}}
+        st = _checked(p, f"{'year' if months == 12 else 'quarter'} to {end:%b %Y}", warnings)
+        row = {k: st[s].get(t, float("nan")) for k, (s, t) in FIELDS.items()}
+        for k in ZERO_IF_ABSENT:
+            if st[FIELDS[k][0]] and FIELDS[k][1] not in st[FIELDS[k][0]]:
+                row[k] = 0.0
+        # some companies report one combined cash line: absent is zero only if the other half is there
+        if pd.isna(row["cash"]) != pd.isna(row["cash_equivalents"]):
+            row["cash"], row["cash_equivalents"] = (
+                0.0 if pd.isna(row[k]) else row[k] for k in ("cash", "cash_equivalents")
+            )
+        row["cash"] += row.pop("cash_equivalents")
+        if pd.isna(row["depreciation"]):
+            row["depreciation"] = (
+                st["CAS"].get("Depreciation/Depletion", float("nan")) if months == 12 else row["depreciation"]
+            )
+        row["ebit"] = row["operating_income"] + row["one_offs"]
+        row["profit"] = row["owners_profit"] - row["minority_share"]  # the source shows the minority share as negative
+        rows[end] = row
+    return pd.DataFrame.from_dict(
+        rows, orient="index", columns=[c for c in COLUMNS if c != "cash_equivalents"]
+    ).sort_index()
+
+
+def parse(data: dict, symbol: str) -> Company:
+    if data.get("error"):
+        raise Unusable(f"{symbol}: {data['error']}")
+    profile, quote = data.get("companyProfile") or {}, data.get("stockDetailsReusableData") or {}
+    if profile.get("exchangeCodeNse") != symbol:
+        raise Unusable(f"asked for {symbol} but got {data.get('companyName')} ({profile.get('exchangeCodeNse')})")
+    periods = data.get("financials") or []
+    industry = data.get("industry") or ""
+    annual = [p for p in periods if p.get("Type") == "Annual"]
+    if not annual:
+        raise Unusable(f"{symbol}: no yearly accounts")
+    newest = max(annual, key=lambda p: p["EndDate"])
+    bank_lines = _statement(newest, "INC").keys() & {"InterestIncomeBank", "NetInterestIncome"}
+    if LENDER.search(industry) or bank_lines or "TotalCurrentAssets" not in _statement(newest, "BAL"):
+        raise Unusable(f"{symbol}: bank, lender or insurer ({industry}): not supported, these ratios do not suit it")
+
+    warnings: list[str] = []
+    years = _frame(periods, "Annual", 12, warnings)
+    quarters = _frame(periods, "Interim", 3, warnings)
+    price, cap = _number(quote.get("price")), _number(quote.get("marketCap"))
+    shares = pd.concat([years.shares, quarters.shares]).sort_index(kind="stable").dropna()
+    # share counts are rounded to 0.01 crore, so allow that on top of 5%
+    if not (price > 0 and cap > 0 and len(shares) and abs(cap / price - shares.iloc[-1]) <= 0.05 * cap / price + 0.005):
+        warnings.append("market value does not match price x shares; price ratios held back")
+        cap = float("nan")
+    return Company(
+        symbol=symbol,
+        name=data["companyName"],
+        industry=industry,
+        isin=profile.get("isInId") or "",
+        price=price,
+        market_cap=cap,
+        price_date=quote.get("date") or "",
+        years=years,
+        quarters=quarters,
+        warnings=warnings,
+    )
+
+
+def load(symbol: str, refresh: bool = False, store: Path | None = None) -> Company:
+    """Newest saved response for the symbol, fetched only when there is none (each fetch uses one credit)."""
+    symbol = symbol.upper()
+    if not re.fullmatch(r"[A-Z0-9&-]+", symbol):
+        raise Unusable(f"not an NSE symbol: {symbol!r}")
+    store = store or STORE
+    saved = sorted(store.glob(f"{symbol}__*.json"))
+    if saved and not refresh:
+        return parse(json.loads(saved[-1].read_text()), symbol)
+    key = os.environ.get("INDIANAPI_KEY")
+    r = requests.get(URL, params={"name": symbol}, headers={"X-Api-Key": key} if key else {}, timeout=40)
+    if r.status_code in (401, 403):
+        raise Unusable("indianapi.in refused the key: set INDIANAPI_KEY, or save the key in the cloud environment")
+    if r.status_code == 429:
+        raise Unusable("indianapi.in: credits used up or too many requests; try later")
+    if not r.ok:
+        raise Unusable(f"indianapi.in answered with error {r.status_code}")
+    data = r.json()
+    company = parse(data, symbol)  # only usable responses are saved
+    store.mkdir(parents=True, exist_ok=True)
+    (store / f"{symbol}__{pd.Timestamp.now():%Y-%m-%d}.json").write_text(json.dumps(data))
+    return company
+
+
+def against_filings(c: Company, facts: pd.DataFrame) -> list[str]:
+    """Differences above 1% from the company's own filings, for years we hold. Empty list = none found."""
+    f = facts[(facts.symbol == c.symbol) & (facts.basis == "consolidated")]
+    out = []
+    for end, y in c.years.iterrows():
+        g = f[f.period_end == end]
+        flow = g[(g.period_end - g.period_start).dt.days > 300].set_index("item").value / 1e7
+        bal = g[g.period_start.isna()].set_index("item").value / 1e7
+        if flow.empty:
+            continue
+        march = c.quarters.loc[end] if end in c.quarters.index else y
+        filed_ebit = flow["pbt_before_exceptional"] + flow.get("finance_cost", 0) - flow.get("other_income", 0)
+        pairs = {
+            "revenue": (y.revenue, flow.get("revenue")),
+            "profit": (y.profit, flow.get("pat")),
+            "EBIT": (y.ebit, filed_ebit),
+            "operating cash flow": (y.cfo, flow.get("cfo")),
+            "receivables": (march.receivables, bal.get("receivables")),
+            "inventory": (march.inventory, bal.get("inventories")),
+        }
+        for what, (api, filed) in pairs.items():
+            if filed is None or pd.isna(filed) or pd.isna(api):
+                continue
+            if abs(api - filed) > max(0.02, 0.01 * abs(filed)):
+                out.append(f"{end:%b %Y} {what}: source {api:,.2f}, filing {filed:,.2f}")
+    return out
