@@ -1,7 +1,8 @@
 """Compares each company with its rivals, and finds which other shares moved with it.
 
-Groups are kept by hand in rivals.toml. Each figure is set against the median of the rivals, leaving the company
-itself out. Works on the saved company data, so every company in a group must be saved first.
+Groups are kept by hand in rivals.toml; a company in none of them gets its rivals from finder.py. Each figure is
+set against the median of the rivals, leaving the company itself out. Works on the saved company data, so every
+company in a group must be saved first.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import finder
 from .mark import business_flags
 
 HERE = Path(__file__)
@@ -84,9 +86,14 @@ def add(docs: list[dict]) -> None:
         }
     ).sort_index()
     together = close.pct_change(fill_method=None).corr(min_periods=WEEKS)
+    unsorted = [s for s in by if s not in GROUP and s not in MAP["alone"]]
+    found = finder.find(docs) if unsorted else {}
     for s, d in by.items():
         group = GROUP.get(s)
         others = [o for o in MAP["groups"].get(group, []) if o != s and o in by]
+        picks = found[s] if s in unsorted else []
+        others += [p["symbol"] for p in picks]
+        nobody = "" if picks else "No saved company is close enough."
         figures = []
         for name, better in FIGURES.items():
             values = [latest[o][name] for o in others if latest[o][name] is not None]
@@ -97,7 +104,8 @@ def add(docs: list[dict]) -> None:
             "group": group,
             "symbols": others,
             "figures": figures,
-            "note": MAP["note"].get(group, "") if group else MAP["alone"].get(s, "No rivals have been set for it yet."),
+            "picks": picks,
+            "note": MAP["note"].get(group, "") if group else MAP["alone"].get(s, nobody),
         }
         d["moves"] = {
             "rivals": {o: round(float(corr[o]), 2) for o in others if o in corr},

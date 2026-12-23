@@ -236,6 +236,20 @@ def load(symbol: str, refresh: bool = False, store: Path | None = None) -> Compa
     return company
 
 
+def load_by_name(name: str, store: Path | None = None) -> Company:
+    """Fetch a company the source names as a peer, whose NSE symbol we do not know yet (one credit), and save it."""
+    data = _get("stock", name, {"name": name})
+    symbol = (data.get("companyProfile") or {}).get("exchangeCodeNse") or ""
+    if not re.fullmatch(r"[A-Z0-9&-]+", symbol):
+        raise Unusable(f"{name}: no NSE symbol")
+    company = parse(data, symbol)
+    company.fetched = f"{pd.Timestamp.now():%Y-%m-%d}"
+    store = store or STORE
+    store.mkdir(parents=True, exist_ok=True)
+    (store / f"{symbol}__{company.fetched}.json").write_text(json.dumps(data))
+    return company
+
+
 def prices(symbol: str, refresh: bool = False, store: Path | None = None) -> pd.DataFrame | None:
     """Five years of weekly closes with the 200-day average (one credit when fetched); None if there are none.
 

@@ -20,29 +20,21 @@ import pandas as pd
 WEIGHTS = {"text": 1.0, "price": 1.0, "listed": 0.3, "industry": 0.2}
 SURE, POSSIBLE = 0.35, 0.28  # score for "likely" and "possible"; below that it is not shown
 MOST = 3
-NOT_A_GROUP = {
-    "hindustan",
-    "bharat",
-    "indian",
-    "india",
-    "national",
-    "united",
-    "general",
-    "global",
-    "the",
-}  # shared by chance
+# first names that unrelated companies share
+NOT_A_GROUP = set("hindustan bharat indian india national united general global the".split())
 WEEKS = 52
 COMMON = set(
-    "the and are its with for from through also other company companies limited ltd india indian based engaged business "
-    "businesses segment segments include includes including which various offers products services product service has "
-    "operates primarily principally range such used manufacturing manufacture manufactures sale sales sells selling".split()
+    "the and are its with for from through also other company companies limited ltd india indian based engaged "
+    "business businesses segment segments include includes including which various offers products services "
+    "product service has operates primarily principally range such used manufacturing manufacture manufactures "
+    "sale sales sells selling".split()
 )
 
 
 def _words(text: str, name: str) -> Counter:
     own = set(re.findall(r"[a-z]+", name.lower()))
     found = (w for w in re.findall(r"[a-z]{3,}", text.lower()) if w not in COMMON and w not in own)
-    return Counter(re.sub(r"ies$", "y", w) if w.endswith("ies") else re.sub(r"s$", "", w) for w in found)
+    return Counter(re.sub(r"ies$", "y", w) if w.endswith("ies") else re.sub(r"(?<!s)s$", "", w) for w in found)
 
 
 def plain(name: str) -> str:
