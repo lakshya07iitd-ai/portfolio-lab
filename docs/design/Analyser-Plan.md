@@ -194,7 +194,7 @@ None of these limits is proven. A flag is never a buy or sell signal.
 | **3. Metrics: done 23 Dec 2026** | Section 4 | Worked examples calculated by hand pass; look-ahead test passes | |
 | **4. Flags: done 23 Dec 2026** | Section 5 | `flags.toml` committed before the first run | Approve the limits |
 | **5. Company page: done 23 Dec 2026** (13 companies; figures come from indianapi.in, so they trace to a saved response, not to a filing) | `pflab analyse SYMBOL` → `company.json` and an HTML page | 10 companies render, with every number traceable to a filing | Say what is unclear |
-| **6. Private website** | Search, company and compare pages | Reads only `company.json` | Pick the look |
+| **6. Private website: done 23 Dec 2026** (one file, `index.html`) | Search, company and compare pages | Reads only `company.json` | Pick the look |
 | **7. All Nifty 100 non-financials** | Same code, more files | Coverage table with reasons for gaps | Choose hand downloads or a paid API |
 | **8. Do the flags work?** | Index against index without flagged names (RQ3) | Result published either way | |
 | **9. Public website** | Stage 2 above | Rights and SEBI checks written down | Final decision |

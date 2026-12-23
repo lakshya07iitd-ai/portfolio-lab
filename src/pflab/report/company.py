@@ -95,7 +95,7 @@ def rupees(v: float, places: int = 0) -> str:
     return ("−" if v < 0 and float(whole + "." + (part or "0")) else "") + tail + (f".{part}" if part else "")
 
 
-def _text(cell: dict, unit: str) -> str:
+def cell_text(cell: dict, unit: str) -> str:
     if cell["value"] is None:
         return "not meaningful" if cell["why"] == metrics.NOT_MEANINGFUL else "unknown"
     return rupees(cell["value"]) if unit == "cr" else metrics.show(cell["value"], "", unit).replace("-", "−")
@@ -217,23 +217,26 @@ th:first-child{text-align:left;white-space:normal;min-width:150px;padding-left:0
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:6px;font-size:14px;max-width:260px;z-index:2}
 #tip div:first-child{opacity:.75;font-size:13px}
 """
+# one listener for the whole document, so it also works for pages the website shows later
 SCRIPT = """{const t=document.getElementById('tip');
 const show=(e,x,y)=>{t.replaceChildren(...e.dataset.tip.split('|').map(s=>{const d=document.createElement('div');d.textContent=s;return d}));
 t.hidden=false;t.style.left=Math.max(8,Math.min(x+12,innerWidth-t.offsetWidth-8))+'px';t.style.top=Math.max(8,y-t.offsetHeight-12)+'px'};
-for(const e of document.querySelectorAll('.hit')){e.onpointermove=p=>show(e,p.clientX,p.clientY);
-e.onfocus=()=>{const r=e.getBoundingClientRect();show(e,r.left,r.top+40)};e.onpointerleave=e.onblur=()=>{t.hidden=true}}}"""
+const at=e=>e.target.closest?.('.hit');
+addEventListener('pointermove',e=>{const h=at(e);if(h)show(h,e.clientX,e.clientY);else t.hidden=true});
+addEventListener('pointerdown',e=>{const h=at(e);if(h)show(h,e.clientX,e.clientY)});
+addEventListener('focusin',e=>{const h=at(e);if(h&&h.matches(':focus-visible')){const r=h.getBoundingClientRect();show(h,r.left,r.top+40)}});
+addEventListener('focusout',()=>{t.hidden=true});addEventListener('hashchange',()=>{t.hidden=true})}"""
 
 
-def page(d: dict, years: int = 5) -> str:
+def body(d: dict, years: int = 5) -> str:
+    """The company's page without the frame around it."""
     ratio = {r["name"]: r for r in d["ratios"]}
     e = escape
 
     def newest(name: str) -> str:
         r = ratio[name]
         known = r["values"] and r["values"][-1]["value"] is not None
-        return (
-            f"<b{'' if known else ' class=gap'}>{_text(r['values'][-1], r['unit']) if r['values'] else 'unknown'}</b>"
-        )
+        return f"<b{'' if known else ' class=gap'}>{cell_text(r['values'][-1], r['unit']) if r['values'] else 'unknown'}</b>"
 
     first, rest = _headline(d["flags"])
     price = d["price"]
@@ -265,7 +268,7 @@ def page(d: dict, years: int = 5) -> str:
     def row(r: dict) -> str:
         by = {v["period"]: v for v in r["values"]}
         cells = "".join(
-            f"<td{'' if by[p]['value'] is not None else ' class=gap'}>{_text(by[p], r['unit'])}</td>"
+            f"<td{'' if by[p]['value'] is not None else ' class=gap'}>{cell_text(by[p], r['unit'])}</td>"
             if p in by
             else "<td></td>"
             for p in shown
@@ -286,10 +289,7 @@ def page(d: dict, years: int = 5) -> str:
         )
     )  # fmt: skip
     notes = "".join(f"<li>{e(n)}</li>" for n in [*d["notes"], *d["limits"]])
-    return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{e(d["name"])} accounts</title><style>{STYLE}</style></head><body>
-<header><h1>{e(d["name"])}</h1>
+    return f"""<header><h1>{e(d["name"])}</h1>
 <p class="soft">{e(d["symbol"])} · {e(d["industry"])} · Rs {rupees(price["value"], 2) if price["value"] is not None else "unknown"} on {e(price["date"])}{cap}</p></header>
 <section class="slab"><h2>{e(first)}</h2><p>{e(rest)} Accounts to {end}.</p></section>
 <section><h2>Key numbers</h2><div class="tiles">{tiles}</div></section>
@@ -300,6 +300,17 @@ def page(d: dict, years: int = 5) -> str:
 <div class="scroll" tabindex="0" role="region" aria-label="All figures"><table><thead><tr><th scope="col">Measure</th>{heads}</tr></thead>
 <tbody>{"".join(map(row, d["ratios"]))}{money}</tbody></table></div></section>
 <footer><h2>Read this before relying on it</h2><ul>{notes}</ul>
-<p class="soft">Source: {e(d["source"]["name"])}, fetched {e(d["source"]["fetched"] or "on an unknown date")}.</p></footer>
-<div id="tip" role="status" hidden></div><script>{SCRIPT}</script></body></html>
+<p class="soft">Source: {e(d["source"]["name"])}, fetched {e(d["source"]["fetched"] or "on an unknown date")}.</p></footer>"""
+
+
+def frame(title: str, content: str, style: str = "", script: str = "") -> str:
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>{escape(title)}</title><style>{STYLE}{style}</style></head><body>
+{content}
+<div id="tip" role="status" hidden></div><script>{SCRIPT}{script}</script></body></html>
 """
+
+
+def page(d: dict) -> str:
+    return frame(f"{d['name']} accounts", body(d))
