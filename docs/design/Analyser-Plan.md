@@ -141,7 +141,7 @@ Price ratios use the last four quarters when all four are there, otherwise the l
 
 ## 5. Red flags (revised)
 
-They go into `config/flags.yaml` and are committed **before** the first run. Two kinds, never mixed:
+They are in `src/pflab/analyser/flags.toml`, committed **before** the first run (13f4d03, 23 Dec 2026). TOML because Python reads it without a new package. `pflab flags SYMBOL...` applies them. Two kinds, never mixed:
 
 **A. Facts.** Shown as they are.
 
@@ -168,6 +168,10 @@ They go into `config/flags.yaml` and are committed **before** the first run. Two
 
 None of these limits is proven. A flag is never a buy or sell signal.
 
+**How they are applied:** changes in days use the yearly accounts page for every year, so one definition is compared with itself. The debt limit is not applied to power companies, nor the inventory limit to software. Audit opinion is known only when we hold the company's yearly filing. Auditor changes, defaults and pledges are not in the data yet, so they always show "unknown".
+
+**First run, 13 companies (23 Dec 2026):** Titan (cash conversion 0.57, net debt 3.55× EBITDA) and Vikas Lifecare (loss before interest, net debt with no EBITDA) were flagged. The other 11 had none. This shows the rules work as written, **not** that they predict anything; that is step 8.
+
 ## 6. Website
 
 | Stage | Who sees it | What it shows |
@@ -188,7 +192,7 @@ None of these limits is proven. A flag is never a buy or sell signal.
 | **1. Parser** | Folder of filings → facts table | The traps in section 2 have tests; bad files are quarantined | Download the filings (below) |
 | **2. Hand check** | **Skipped by the owner on 23 Dec 2026** (section 9) | | |
 | **3. Metrics: done 23 Dec 2026** | Section 4 | Worked examples calculated by hand pass; look-ahead test passes | |
-| **4. Flags** | Section 5 | `flags.yaml` committed before the first run | Approve the limits |
+| **4. Flags: done 23 Dec 2026** | Section 5 | `flags.toml` committed before the first run | Approve the limits |
 | **5. Company page** | `pflab analyse SYMBOL` → `company.json` and an HTML page | 10 companies render, with every number traceable to a filing | Say what is unclear |
 | **6. Private website** | Search, company and compare pages | Reads only `company.json` | Pick the look |
 | **7. All Nifty 100 non-financials** | Same code, more files | Coverage table with reasons for gaps | Choose hand downloads or a paid API |

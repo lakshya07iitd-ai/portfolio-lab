@@ -1,0 +1,40 @@
+# Red-flag limits, from docs/design/Analyser-Plan.md section 5. Committed before the flags were first run.
+# Changing one needs an entry in DECISIONS.md with a measured reason, never "it looks better this way".
+# "trial" values are recorded beside the result for the later test (plan, step 8); they raise nothing.
+
+[facts]
+cover_below = 1.0             # EBIT / interest
+equity_at_or_below = 0.0      # Rs crore, owners' or total
+cash_drain_years = 2          # operating cash flow less interest below zero, with total profit above zero
+
+[watch.cash_conversion]
+below = 0.80                  # 3 years of operating cash flow / 3 years of total profit
+profitable_years = 2          # of those 3
+trial_below = 0.70
+
+[watch.accrual_gap]
+above_percent = 10.0          # raised only together with weak cash conversion
+
+# Days are compared with the median of the 3 years before. All years use the yearly accounts page, because
+# the March-quarter figures exist only from 2024 and use a narrower definition.
+[watch.receivable_days]
+rise_percent = 25.0
+rise_days = 10.0
+
+[watch.inventory_days]
+rise_percent = 25.0
+rise_days = 15.0
+exempt_industry = "software|information technology|it services"
+
+[watch.cover]
+below = 1.5
+trial_below = 2.5
+
+[watch.net_debt_to_ebitda]
+above = 3.0
+high_above = 4.0              # also high when EBITDA is zero or negative and there is net debt
+exempt_industry = "electric|utilit|power"
+
+[watch.pledge]                # not available yet: always "unknown"
+percent = 25.0
+rise_points_in_a_quarter = 5.0

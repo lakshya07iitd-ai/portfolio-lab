@@ -48,7 +48,8 @@ Plan: `docs/design/Analyser-Plan.md`; decision: `DECISIONS.md`. It moves ahead o
 - **Astra reviewed the parser and the ratios (23 Dec 2026).** Parser failures were reproduced and fixed; ratios and flags were revised (plan, sections 4, 5 and 10). Piotroski F and Beneish M are out for now.
 - Backtests must call `xbrl.asof(..., estimated=False)`.
 - **Step 3 done:** `pflab ratios SYMBOL...` (`data/indianapi.py`, `analyser/metrics.py`). Source: indianapi.in, a snapshot for private use, **never for backtests**. The owner's key is a network secret in the cloud environment "portfolio-lab"; elsewhere set `INDIANAPI_KEY`. Each new company or `--refresh` costs one credit; saved copies are in `$PFLAB_HOME/indianapi`.
-- **Next: step 4**, red flags. Use the limits already committed in plan section 5: ratios for 12 companies have been seen since, so do not tune the limits to them.
+- **Step 4 done:** `pflab flags SYMBOL...` (`analyser/flags.py`). Limits are in `analyser/flags.toml`, committed before the first run; results have been seen since, so change them only with a measured reason in `DECISIONS.md`.
+- **Next: step 5**, the company page: `company.json` and an HTML page.
 - NSE's terms forbid automated collection: never automate filing downloads. Whether the existing price downloader (`pflab fetch`) may keep running is **the owner's open decision**; do not run it before then.
 - The website only displays `company.json`; it never calculates (except price / EPS typed in by a visitor).
 
@@ -76,6 +77,7 @@ uv sync
 uv run pytest -q
 uv run ruff check . && uv run ruff format --check .
 uv run pflab ratios TCS ITC
+uv run pflab flags TCS ITC
 uv run pflab fetch
 uv run pflab backtest --real
 uv run pflab backtest --synthetic
