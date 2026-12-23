@@ -158,6 +158,7 @@ def notes(c: Company) -> list[str]:
 def show(value: float, why: str, unit: str) -> str:
     if why:
         return "n.m." if why == NOT_MEANINGFUL else "unknown"
+    value = round(value, 2 if unit == "x" else 1 if unit == "%" else 0) + 0.0  # +0.0 turns -0.0 into 0.0
     return {"%": f"{value:.1f}%", "x": f"{value:.2f}x", "days": f"{value:.0f}", "cr": f"{value:,.0f}"}[unit]
 
 

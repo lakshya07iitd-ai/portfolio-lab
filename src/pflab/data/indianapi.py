@@ -70,6 +70,7 @@ class Company:
     years: pd.DataFrame  # one row per financial year end
     quarters: pd.DataFrame  # one row per quarter end
     warnings: list[str] = field(default_factory=list)
+    fetched: str = ""  # day the response was saved
 
 
 def _number(v) -> float:
@@ -195,7 +196,9 @@ def load(symbol: str, refresh: bool = False, store: Path | None = None) -> Compa
     store = store or STORE
     saved = sorted(store.glob(f"{symbol}__*.json"))
     if saved and not refresh:
-        return parse(json.loads(saved[-1].read_text()), symbol)
+        company = parse(json.loads(saved[-1].read_text()), symbol)
+        company.fetched = saved[-1].stem.split("__")[1]
+        return company
     key = os.environ.get("INDIANAPI_KEY")
     r = requests.get(URL, params={"name": symbol}, headers={"X-Api-Key": key} if key else {}, timeout=40)
     if r.status_code in (401, 403):
@@ -206,8 +209,9 @@ def load(symbol: str, refresh: bool = False, store: Path | None = None) -> Compa
         raise Unusable(f"indianapi.in answered with error {r.status_code}")
     data = r.json()
     company = parse(data, symbol)  # only usable responses are saved
+    company.fetched = f"{pd.Timestamp.now():%Y-%m-%d}"
     store.mkdir(parents=True, exist_ok=True)
-    (store / f"{symbol}__{pd.Timestamp.now():%Y-%m-%d}.json").write_text(json.dumps(data))
+    (store / f"{symbol}__{company.fetched}.json").write_text(json.dumps(data))
     return company
 
 
