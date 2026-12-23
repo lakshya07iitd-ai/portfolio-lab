@@ -75,6 +75,9 @@ class Company:
     peers: list[str] = field(default_factory=list)  # names the source gives as peers
 
 
+NO_PRICE_RATIOS = "P/E, P/B and EV / EBIT are left out."
+
+
 def _number(v) -> float:
     try:
         return float(str(v).replace(",", ""))
@@ -183,13 +186,13 @@ def parse(data: dict, symbol: str) -> Company:
     # share counts are rounded to 0.01 crore, so allow that on top of 5%
     if not (price > 0 and cap > 0 and len(shares) and abs(cap / price - shares.iloc[-1]) <= 0.05 * cap / price + 0.005):
         warnings.append(
-            "The market value does not match price times shares, as can happen after a bonus issue. P/E, P/B and EV / EBIT are left out."
+            "The market value does not match price times shares, as can happen after a bonus issue. " + NO_PRICE_RATIOS
         )
         cap = float("nan")
     low, high = _number(quote.get("ylow")), _number(quote.get("yhigh"))
     if price < 0.8 * low or price > 1.2 * high:  # false when the range is missing
         warnings.append(
-            "The price is far outside its own 52-week range, as can happen after a split. P/E, P/B and EV / EBIT are left out."
+            "The price is far outside its own 52-week range, as can happen after a split. " + NO_PRICE_RATIOS
         )
         cap = float("nan")
     return Company(
