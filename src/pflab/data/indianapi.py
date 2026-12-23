@@ -19,7 +19,7 @@ import requests
 
 from .sources import ROOT
 
-URL = "https://stock.indianapi.in/stock"
+URL = "https://stock.indianapi.in"
 STORE = ROOT / "indianapi"
 
 LENDER = re.compile(r"bank|insur|financ|capital markets|invest", re.I)
@@ -198,6 +198,21 @@ def parse(data: dict, symbol: str) -> Company:
     )
 
 
+def _get(what: str, symbol: str, params: dict) -> dict:
+    key = os.environ.get("INDIANAPI_KEY")
+    try:
+        r = requests.get(f"{URL}/{what}", params=params, headers={"X-Api-Key": key} if key else {}, timeout=40)
+    except requests.RequestException as e:
+        raise Unusable(f"{symbol}: indianapi.in did not answer ({type(e).__name__}); try again") from e
+    if r.status_code in (401, 403):
+        raise Unusable("indianapi.in refused the key: set INDIANAPI_KEY, or save the key in the cloud environment")
+    if r.status_code == 429:
+        raise Unusable("indianapi.in: credits used up or too many requests; try later")
+    if not r.ok:
+        raise Unusable(f"{symbol}: indianapi.in answered with error {r.status_code}")
+    return r.json()
+
+
 def load(symbol: str, refresh: bool = False, store: Path | None = None) -> Company:
     """Newest saved response for the symbol, fetched only when there is none (each fetch uses one credit)."""
     symbol = symbol.upper()
@@ -209,23 +224,37 @@ def load(symbol: str, refresh: bool = False, store: Path | None = None) -> Compa
         company = parse(json.loads(saved[-1].read_text()), symbol)
         company.fetched = saved[-1].stem.split("__")[1]
         return company
-    key = os.environ.get("INDIANAPI_KEY")
-    try:
-        r = requests.get(URL, params={"name": symbol}, headers={"X-Api-Key": key} if key else {}, timeout=40)
-    except requests.RequestException as e:
-        raise Unusable(f"{symbol}: indianapi.in did not answer ({type(e).__name__}); try again") from e
-    if r.status_code in (401, 403):
-        raise Unusable("indianapi.in refused the key: set INDIANAPI_KEY, or save the key in the cloud environment")
-    if r.status_code == 429:
-        raise Unusable("indianapi.in: credits used up or too many requests; try later")
-    if not r.ok:
-        raise Unusable(f"indianapi.in answered with error {r.status_code}")
-    data = r.json()
+    data = _get("stock", symbol, {"name": symbol})
     company = parse(data, symbol)  # only usable responses are saved
     company.fetched = f"{pd.Timestamp.now():%Y-%m-%d}"
     store.mkdir(parents=True, exist_ok=True)
     (store / f"{symbol}__{company.fetched}.json").write_text(json.dumps(data))
     return company
+
+
+def prices(symbol: str, refresh: bool = False, store: Path | None = None) -> pd.DataFrame | None:
+    """Five years of weekly closes with the 200-day average (one credit when fetched); None if there are none.
+
+    The source adjusts them for splits and bonus issues. Dividends are not included.
+    """
+    store = (store or STORE) / "prices"
+    saved = sorted(store.glob(f"{symbol}__*.json"))
+    if saved and not refresh:
+        data = json.loads(saved[-1].read_text())
+    else:
+        data = _get("historical_data", symbol, {"stock_name": symbol, "period": "5yr", "filter": "price"})
+    columns = {}
+    for metric, name in (("Price", "close"), ("DMA200", "average")):
+        rows = next((d["values"] for d in data.get("datasets") or [] if d.get("metric") == metric), [])
+        columns[name] = pd.Series({pd.Timestamp(r[0]): _number(r[1]) for r in rows}, dtype=float)
+    table = pd.DataFrame(columns).sort_index()
+    table = table[table.close > 0]
+    if table.empty:
+        return None
+    if not saved or refresh:
+        store.mkdir(parents=True, exist_ok=True)
+        (store / f"{symbol}__{pd.Timestamp.now():%Y-%m-%d}.json").write_text(json.dumps(data))
+    return table
 
 
 def against_filings(c: Company, facts: pd.DataFrame) -> list[str]:

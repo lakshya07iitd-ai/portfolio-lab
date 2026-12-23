@@ -23,7 +23,10 @@ def test_built_from_json_files_only(tmp_path):
         (tmp_path / f"{d['symbol']}.json").write_text(json.dumps(d))
     (tmp_path / "OLD.json").write_text(json.dumps({"schema": 0}))
     assert website.build(tmp_path) == 2
-    assert (tmp_path / "index.html").read_text() == website.website(two())
+    saved = [json.loads(p.read_text()) for p in sorted(tmp_path.glob("*.json"))]
+    built = [d for d in saved if d["schema"] == website.SCHEMA]
+    assert all("rivals" in d for d in built)
+    assert (tmp_path / "index.html").read_text() == website.website(built)
 
 
 def test_list_shows_flags_and_unchecked_counts():

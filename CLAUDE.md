@@ -21,7 +21,7 @@ portfolio-lab is a personal research tool for an Indian retail investor (a stude
 1. Point-in-time only. Look-ahead tests must keep passing.
 2. Data, personal holdings, tax inputs and API keys never go in Git. The repo is private.
 3. LLMs never produce a decision number and are never in the decision path. They may explain numbers the code computed.
-4. No stock tips. Allowed: check any named stock, rule-based screens with reasons, gap-filling suggestions, "the fund is the default" framing. Offering advice to other people likely needs SEBI registration; check before launching.
+4. No stock tips. Allowed: check any named stock, rule-based screens with reasons, gap-filling suggestions, "the fund is the default" framing. Offering advice to other people likely needs SEBI registration; check before launching. **Exception (owner, 23 Dec 2026):** a rule-based Buy / Hold / Sell mark on the private site, always shown with its test result (no edge). Never in anything other people see.
 5. Only legitimate data access. No scraping of prohibited sites, and no cookie or browser-user-agent tricks against NSE's website API (an attempt was blocked; do not work around it).
 6. Commit author: Claude <noreply@anthropic.com>, with the session attribution lines.
 
@@ -52,6 +52,8 @@ Plan: `docs/design/Analyser-Plan.md`; decision: `DECISIONS.md`. It moves ahead o
 - **Step 5 done:** `pflab analyse SYMBOL...` (`report/company.py`) writes `SYMBOL.json` and `SYMBOL.html` to `$PFLAB_HOME/site`. The page draws only the JSON; keep it that way. Private: these files never go in Git.
 - **Step 6 done:** `pflab analyse` also rebuilds `$PFLAB_HOME/site/index.html` (`report/website.py`): one file with search, company pages and compare, from every saved company JSON. No score or ranking, by design. Private until the data licence is settled.
 - **Step 7 done:** 77 Nifty 100 non-financials, 80 companies in all. `pflab analyse ALL` rebuilds every saved company. `analyser/companies.toml` holds hand-kept facts (group owns a lender, company was split up); add to it when a number misleads. About 82 of 500 free credits used by 23 Dec 2026.
+- **Rivals, prices, marks and overviews done:** 109 companies. `analyser/rivals.py` compares every saved company inside its hand-made group when the site is built; `mark.py` is the mark; `about.toml` is AI-written background that dates quickly (check news before trusting it). About 224 of 500 free credits used. A refresh costs two credits a company.
+- **Code map:** `data/indianapi.py` (fetch, parse) -> `analyser/metrics.py` -> `flags.py` -> `mark.py` -> `report/company.py:document` (JSON) -> `report/website.py:build` (adds rivals, writes pages). `graphify update .` rebuilds the full graph in `graphify-out/` (not in Git).
 - **Next:** refresh Bosch and Tech Mahindra once the source updates their share counts. Step 8 (do the flags work?) needs history with filing dates, which this API lacks.
 - NSE's terms forbid automated collection: never automate filing downloads. Whether the existing price downloader (`pflab fetch`) may keep running is **the owner's open decision**; do not run it before then.
 - The website only displays `company.json`; it never calculates (except price / EPS typed in by a visitor).

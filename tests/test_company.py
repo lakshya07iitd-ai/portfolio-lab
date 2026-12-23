@@ -41,7 +41,11 @@ def test_headline_names_flags_and_says_what_was_not_checked():
 
 def test_page_always_states_its_limits():
     html = company.page(made())
-    for line in ("have not been compared with the annual report", "Private use only", "not advice to buy or sell"):
+    for line in (
+        "have not been compared with the annual report",
+        "Private use only",
+        "They are not advice, and must not be shared",
+    ):
         assert line in html
 
 
@@ -74,11 +78,13 @@ def test_command_writes_both_files(tmp_path, monkeypatch):
     monkeypatch.setattr(indianapi, "STORE", tmp_path)
     monkeypatch.setattr(xbrl, "STORE", tmp_path)
     monkeypatch.setattr(sources, "ROOT", tmp_path)
+    monkeypatch.setattr(indianapi, "prices", lambda *a: None)
     (tmp_path / "ABC__2026-12-23.json").write_text(json.dumps(answer([period(e) for e in YEARS])))
     cli.main(["analyse", "ABC"])
     d = json.loads((tmp_path / "site" / "ABC.json").read_text())
     assert d["schema"] == company.SCHEMA and d["source"]["fetched"] == "2026-12-23"
-    assert (tmp_path / "site" / "ABC.html").read_text() == company.page(d)
+    assert (tmp_path / "site" / "ABC.html").read_text() == company.page(d, {"ABC": d})
+    assert d["mark"]["word"] == "No mark" and d["prices"] is None
 
 
 def test_a_flag_that_did_not_fire_cannot_be_misread():

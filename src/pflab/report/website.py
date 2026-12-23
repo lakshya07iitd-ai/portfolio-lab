@@ -1,7 +1,8 @@
 """The private website: one HTML file with search, company pages and a comparison.
 
 It reads only the saved company.json files and calculates nothing. Numbers reach the browser as finished text,
-with the raw value beside them for sorting. There is no score and no ranking of companies as better or worse.
+with the raw value beside them for sorting. The Buy / Hold / Sell mark comes from
+analyser/mark.py and is for the owner alone.
 """
 
 from __future__ import annotations
@@ -11,9 +12,11 @@ from html import escape
 from pathlib import Path
 
 from ..analyser import flags as rules
-from .company import ICON, SCHEMA, body, cell_text, frame, month
+from ..analyser import rivals
+from .company import ICON, MARK, SCHEMA, body, cell_text, frame, month, page, pill
 
 LIST = ("ROCE", "EBIT margin", "Revenue growth", "Cash conversion, 3 years", "Net debt / EBITDA", "P/E")
+ORDER = ["No mark", "Sell", "Hold", "Buy"]
 MOST = 4  # companies side by side
 
 STYLE = """
@@ -28,7 +31,6 @@ button:disabled{opacity:.45;cursor:default}
 #list td:nth-child(2){text-align:left}#list th:first-child{min-width:255px}#list thead th{white-space:normal;vertical-align:bottom}#list td small,.compare td small{display:block}
 #list th:first-child a{font-weight:700;text-underline-offset:3px;display:inline-block;padding:6px 0}
 #list input{width:22px;height:22px;vertical-align:-5px;margin:0 10px 0 0;accent-color:#257de0}
-.pill{display:inline-block;padding:1px 10px;border-radius:99px;font-size:14px;font-weight:600}
 .empty{padding:20px 0}.compare th[scope=col] a{display:block}.compare td{white-space:normal;min-width:104px}
 .compare td .pill{margin:0 0 4px 4px}.picks{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
 .picks button{background:var(--line);color:var(--ink)}
@@ -73,6 +75,8 @@ const head=el('thead');head.append(h);const b=el('tbody');
 const line=(name,small,fill)=>{const r=el('tr'),th=el('th',name);th.scope='row';if(small)th.append(el('small',small));r.append(th);for(const s of list){const d=el('td');fill(d,by[s]);r.append(d)}b.append(r)};
 line('Accounts to',null,(d,c)=>{d.textContent=c.end});
 line('Red flags','Limits not tested yet',(d,c)=>{for(const f of c.raised)d.append(el('span',f.name,'pill '+f.css));if(!c.raised.length)d.textContent='None raised';d.append(el('small',c.skipped+(c.context?"; read its note first":"")))});
+line('Mark','Simple rule, no better than chance when tested',(d,c)=>d.append(el('span',c.mark.word,'pill '+c.mark.css)));
+line('Price, 1 year',null,(d,c)=>{d.textContent=c.year});
 D[0].cells.forEach((m,i)=>line(m.name,m.meaning,(d,c)=>{d.textContent=c.cells[i].text;if(c.cells[i].gap)d.className='gap'}));
 t.append(head,b);box.append(t)}
 function route(){let h='';try{h=decodeURIComponent(location.hash.slice(1))}catch{}
@@ -102,6 +106,7 @@ def _skipped(flags: list[dict]) -> str:
 def _summary(d: dict) -> dict:
     raised = [f for f in d["flags"] if f["status"] in (rules.RAISED, rules.HIGH)]
     ratio = {r["name"]: r["values"][-1] for r in d["ratios"]}
+    year = d["price_change"].get("1 year")
     return {
         "symbol": d["symbol"],
         "name": d["name"],
@@ -110,6 +115,8 @@ def _summary(d: dict) -> dict:
         "context": len(d["context"]),
         "raised": [{"name": f["flag"], "css": ICON[f["status"]][0]} for f in raised],
         "skipped": _skipped(d["flags"]),
+        "mark": {"word": d["mark"]["word"], "css": MARK.get(d["mark"]["word"], "none")},
+        "year": "unknown" if year is None else f"{year:.0f}%".replace("-", "−"),
         "cells": [
             {
                 "name": r["name"],
@@ -119,7 +126,12 @@ def _summary(d: dict) -> dict:
             }
             for r in d["ratios"]
         ],
-        "sort": {"flags": len(raised), **{m: ratio[m]["value"] for m in LIST}},
+        "sort": {
+            "flags": len(raised),
+            "mark": ORDER.index(d["mark"]["word"]),
+            "year": year,
+            **{m: ratio[m]["value"] for m in LIST},
+        },
     }
 
 
@@ -138,26 +150,28 @@ def website(docs: list[dict]) -> str:
         return (
             f'<tr data-s="{e(c["symbol"])}"><th scope="row"><input type="checkbox" aria-label="Compare {e(c["name"])}">'
             f'<a href="#{e(c["symbol"])}">{e(c["name"])}</a><small>{e(c["symbol"])} · {e(c["industry"])}</small></th>'
-            f"<td>{flag}<small>{c['skipped']}</small>{'<small>read the note first</small>' if c['context'] else ''}</td>{cells}</tr>"
+            f"<td>{pill(c['mark'])} {flag}<small>{c['skipped']}</small>{'<small>read the note first</small>' if c['context'] else ''}</td>{cells}</tr>"
         )
 
+    by = {d["symbol"]: d for d in docs}
     options = "".join(f'<option value="{e(m)}">{e(m)}, highest first</option>' for m in LIST)
     heads = "".join(f'<th scope="col">{e(m)}</th>' for m in LIST)
     days = sorted({d["source"]["fetched"] for d in docs if d["source"]["fetched"]})
     fetched = "" if not days else days[0] if len(days) == 1 else f"{days[0]} to {days[-1]}"
     blob = json.dumps(data, allow_nan=False).replace("<", "\\u003c")
-    pages = "".join(f'<template id="page-{e(d["symbol"])}">{body(d)}</template>' for d in docs)
+    pages = "".join(f'<template id="page-{e(d["symbol"])}">{body(d, by)}</template>' for d in docs)
     content = f"""<nav aria-label="Main"><a id="to-home" href="#">All companies</a><a id="to-compare" href="#compare/">Compare</a>
 <small>Private. Data fetched {e(fetched or "on an unknown date")}</small></nav>
 <main><div id="home"><header><h1>Company analyser</h1>
-<p class="soft">Profit, debt, cash and red flags for {len(docs)} companies. Banks, lenders and insurers are not covered. For study, not advice to buy or sell.</p></header>
+<p class="soft">Profit, debt, cash and red flags for {len(docs)} companies. Banks, lenders and insurers are not covered. For private study only.</p></header>
 <section><div class="bar"><label for="q">Search<input id="q" type="search" placeholder="Name, symbol or industry" autocomplete="off"></label>
-<label for="sort">Sort by<select id="sort"><option value="name">Name</option><option value="flags">Flags raised, most first</option>{options}</select></label>
+<label for="sort">Sort by<select id="sort"><option value="name">Name</option><option value="mark">Mark, Buy first</option><option value="year">Price over 1 year, highest first</option><option value="flags">Flags raised, most first</option>{options}</select></label>
 <button id="go" type="button" disabled>Compare</button></div>
-<div id="list" class="scroll"><table><thead><tr><th scope="col">Company</th><th scope="col" style="text-align:left">Red flags</th>{heads}</tr></thead>
+<div id="list" class="scroll"><table><thead><tr><th scope="col">Company</th><th scope="col" style="text-align:left">Mark and red flags</th>{heads}</tr></thead>
 <tbody>{"".join(map(row, data))}</tbody></table></div>
 <p id="none" class="empty" hidden>No company here matches. Add one with: pflab analyse SYMBOL</p>
-<p class="soft" style="margin-top:18px">Last full year; P/E uses the latest price. A high or low number is not good or bad by itself: compare companies in the same industry.</p>
+<p class="soft" style="margin-top:18px">Marks: above the 200-day average with no red flag is Buy, below it with a flag is Sell, the rest is Hold. In our test the price half did no better than chance.</p>
+<p class="soft">Last full year; P/E uses the latest price. A high or low number is not good or bad by itself: compare companies in the same industry.</p>
 </section></div>
 <div id="company" hidden></div>
 <div id="compare" hidden><header><h1>Compare companies</h1>
@@ -168,8 +182,13 @@ def website(docs: list[dict]) -> str:
 
 
 def build(folder: Path) -> int:
-    """Rebuild index.html from every company.json in the folder -> how many companies it holds."""
+    """Compare every saved company with its rivals, then rewrite its files and index.html -> how many companies."""
     docs = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*.json"))]
     docs = [d for d in docs if d.get("schema") == SCHEMA]
+    rivals.add(docs)
+    by = {d["symbol"]: d for d in docs}
+    for d in docs:
+        (folder / f"{d['symbol']}.json").write_text(json.dumps(d, indent=1, allow_nan=False), encoding="utf-8")
+        (folder / f"{d['symbol']}.html").write_text(page(d, by), encoding="utf-8")
     (folder / "index.html").write_text(website(docs), encoding="utf-8")
     return len(docs)

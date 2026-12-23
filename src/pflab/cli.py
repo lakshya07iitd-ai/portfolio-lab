@@ -8,7 +8,7 @@ pflab facts SYMBOL          show what the filings say about one company
 pflab ratios SYMBOL...      ratios for one or more companies (uses 1 indianapi.in credit per new company)
 pflab flags SYMBOL...       red flags for one or more companies (same data)
 pflab analyse SYMBOL...     one page per company, and the company.json behind it, in $PFLAB_HOME/site;
-                            ALL = every company saved so far (with --refresh: one credit each);
+                            ALL = every company saved so far (with --refresh: two credits each);
                             also rebuilds the website there (index.html) from every saved company
 """
 
@@ -119,15 +119,20 @@ def flags(symbols: list[str], refresh: bool) -> None:
 def analyse(symbols: list[str], refresh: bool) -> None:
     import json
 
+    from .data import indianapi
     from .data.sources import ROOT
     from .report import company, website
 
     out = ROOT / "site"
     out.mkdir(parents=True, exist_ok=True)
     for c in each(symbols, refresh):
-        data = company.document(c, *own_filing(c))
+        try:
+            prices = indianapi.prices(c.symbol, refresh)
+        except indianapi.Unusable as e:
+            print(e)
+            prices = None
+        data = company.document(c, *own_filing(c), prices)
         (out / f"{c.symbol}.json").write_text(json.dumps(data, indent=1, allow_nan=False), encoding="utf-8")
-        (out / f"{c.symbol}.html").write_text(company.page(data), encoding="utf-8")
         print(f"{c.name}: {out / c.symbol}.html")
     n = website.build(out)
     print(f"\nWebsite with {n} companies: {out / 'index.html'}")
